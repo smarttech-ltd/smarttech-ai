@@ -1,0 +1,52 @@
+{
+  "name": "SmartTech AI 📡 Get your quick responses!",
+  "short_name": "SmartTech AI",
+  "description": "SmartTech AI - Ask any concept in the world. ICT Tips, Science, Maths & more. Researched from Google + Oxford, MIT, Harvard & top institutions. Combines 7 Free AI in background.",
+  "start_url": "./index.html",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#0A2540",
+  "theme_color": "#0A2540",
+  "lang": "en",
+  "categories": ["education", "productivity", "utilities"],
+  "icons": [
+    {
+      "src": "favicon.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "favicon.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "favicon.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "maskable"
+    },
+    {
+      "src": "favicon.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "maskable"
+    }
+  ],
+  "shortcuts": [
+    {
+      "name": "New Chat",
+      "short_name": "New Chat",
+      "description": "Start a new SmartTech AI chat",
+      "url": "./index.html"
+    },
+    {
+      "name": "ICT Tips",
+      "short_name": "ICT Tips",
+      "description": "Get ICT Tips",
+      "url": "./index.html?topic=ict"
+    }
+  ]
+}
