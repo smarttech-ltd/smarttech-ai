@@ -13,7 +13,17 @@
 *{box-sizing:border-box;margin:0;padding:0;font-family:'Inter','Segoe UI',system-ui,sans-serif;max-width:100%}
 html,body{width:100%;height:100%;height:100dvh;overflow:hidden}
 body{background:var(--white);color:var(--text);display:flex;height:100dvh;overflow:hidden;position:fixed;inset:0;font-size:15px;line-height:1.65}
-/* SIDEBAR - FIXED: NOTHING HIDDEN, FULL SCROLL */
+body.dark{background:#0F172A;color:#E2E8F0}
+body.dark #main{background:#0F172A;color:#E2E8F0}
+body.dark header,body.dark #composer{background:#0F172A;border-color:#1E293B}
+body.dark .bubble{background:#1E293B;color:#E2E8F0}
+body.dark .bubble b{color:#7DD3FC}
+body.dark .input-row{background:#1E293B;border-color:#334155}
+body.dark .input-row textarea{color:white}
+body.dark .icon-btn,body.dark select{background:#1E293B;color:white;border-color:#334155}
+body.dark .tips-box{background:#1E293B;border-color:#334155}
+body.dark .tips-card{background:#1E293B;color:white}
+body.dark .panel-card{background:#1E293B;color:white}
 #sidebar{width:min(280px,85vw);min-width:0;background:var(--primary);color:white;display:flex;flex-direction:column;flex-shrink:0;z-index:40;height:100dvh;overflow:hidden;transition:margin .3s}
 #sidebar.hidden{margin-left:calc(min(280px,85vw) * -1)}
 .side-top{padding:12px;display:flex;justify-content:space-between;align-items:center;gap:8px;flex-shrink:0}
@@ -22,7 +32,7 @@ body{background:var(--white);color:var(--text);display:flex;height:100dvh;overfl
 .btn-new{background:var(--blue);color:white;border:0;padding:11px;border-radius:12px;cursor:pointer;font-weight:600;margin:0 12px;font-size:14px;flex-shrink:0}
 .search{margin:10px 12px;background:#132E4D;border:0;color:white;padding:10px 12px;border-radius:10px;outline:none;width:calc(100% - 24px);font-size:14px;flex-shrink:0}
 .search::placeholder{color:#9AA9C2}
-.menu{padding:6px 10px 12px;overflow-y:auto;overflow-x:hidden;flex:1;min-height:0;padding-bottom:16px}
+.menu{padding:6px 10px 16px;overflow-y:auto;overflow-x:hidden;flex:1;min-height:0}
 .menu h4{font-size:11px;letter-spacing:1px;color:#8AA0BE;margin:14px 8px 6px;text-transform:uppercase}
 .menu button{width:100%;text-align:left;background:transparent;border:0;color:#E6EEF8;padding:10px;border-radius:10px;cursor:pointer;display:flex;gap:8px;align-items:center;font-size:14px;overflow:hidden}
 .menu button:hover{background:#1A3A5E}
@@ -33,10 +43,6 @@ body{background:var(--white);color:var(--text);display:flex;height:100dvh;overfl
 .menu button.active{background:#1A3A5E;border-left:3px solid var(--cyan)}
 .empty-hist{padding:10px;color:#8AA0BE;font-size:13px;line-height:1.5}
 .badge{background:var(--cyan);color:var(--primary);font-size:11px;padding:2px 7px;border-radius:20px;font-weight:700;margin-left:auto;flex-shrink:0}
-.shortcut-box{background:#132E4D;border:1px solid #1E3A5F;border-radius:12px;padding:10px;margin:14px 2px 4px}
-.shortcut-box b{font-size:12px}
-.shortcut-box div{font-size:11px;color:#B9C9E2;margin-top:6px;line-height:1.7}
-.kbd2{background:#0A2540;border:1px solid #2A4A73;padding:1px 6px;border-radius:5px;font-size:10px;font-family:monospace;color:white}
 .side-bottom{padding:10px;border-top:1px solid #1E3A5F;flex-shrink:0;padding-bottom:calc(10px + env(safe-area-inset-bottom))}
 .user-box{display:flex;gap:8px;align-items:center;background:#132E4D;padding:8px;border-radius:12px;cursor:pointer;min-width:0;overflow:hidden}
 .avatar{width:34px;height:34px;border-radius:50%;background:var(--cyan);color:var(--primary);display:grid;place-items:center;font-weight:700;flex-shrink:0}
@@ -49,7 +55,7 @@ header b{font-size:15px;font-weight:700;white-space:nowrap;overflow:hidden;text-
 #installBtn.hidden-install{display:none!important}
 select{border:1px solid var(--grey);background:white;padding:7px 4px;border-radius:20px;cursor:pointer;font-size:11px;max-width:96px;flex-shrink:0}
 #chat{flex:1;overflow-y:auto;overflow-x:hidden;padding:12px 8px 8px;min-height:0;width:100%}
-.center{max-width:760px;margin:0 auto;width:100%;min-width:0}
+.center{max-width:760px;margin:0 auto;width:100%}
 .welcome{text-align:center;padding:14px 6px 6px}
 .welcome img{width:60px;height:60px;border-radius:16px;object-fit:contain;border:2px solid var(--grey)}
 .welcome h1{font-size:clamp(20px,6vw,28px);line-height:1.3;margin:10px 0 6px;font-weight:700}
@@ -99,13 +105,21 @@ select{border:1px solid var(--grey);background:white;padding:7px 4px;border-radi
 #voiceBar{display:none;align-items:center;gap:8px;background:#FFE9E9;border:1px solid #FFD0D0;padding:8px 10px;border-radius:20px;margin-bottom:8px;font-size:12px;color:#B00000;flex-wrap:wrap}
 #voiceBar.show{display:flex}.wave{display:flex;gap:3px;align-items:end;height:18px}.wave span{width:3px;background:var(--red);border-radius:2px;animation:wave .6s infinite alternate}
 @keyframes wave{from{height:6px}to{height:18px}}
-#tipsModal{display:none;position:fixed;inset:0;background:rgba(0,0,0,.5);z-index:120;align-items:center;justify-content:center;padding:10px}
-#tipsModal.open{display:flex}.tips-card{background:white;border-radius:16px;padding:16px;max-width:420px;width:100%;max-height:85dvh;overflow-y:auto}
-.tips-card h3{margin-bottom:8px;font-size:17px}.tips-card li{margin:8px 0;font-size:14px;line-height:1.6}.tips-card button{margin-top:12px;width:100%;padding:12px;border:0;background:var(--primary);color:white;border-radius:12px;font-weight:600;cursor:pointer}
+#tipsModal,#panelModal,#accountModal,#langModal{display:none;position:fixed;inset:0;background:rgba(0,0,0,.5);z-index:120;align-items:center;justify-content:center;padding:10px}
+#tipsModal.open,#panelModal.open,#accountModal.open,#langModal.open{display:flex}
+.tips-card,.panel-card{background:white;border-radius:16px;padding:16px;max-width:440px;width:100%;max-height:85dvh;overflow-y:auto}
+.tips-card h3,.panel-card h3{margin-bottom:8px;font-size:17px}.tips-card li{margin:8px 0;font-size:14px;line-height:1.6}.tips-card button,.panel-card button{margin-top:12px;width:100%;padding:12px;border:0;background:var(--primary);color:white;border-radius:12px;font-weight:600;cursor:pointer}
+.panel-item{background:#F4F7FB;border:1px solid #E9EEF3;border-radius:12px;padding:10px;margin:8px 0;cursor:pointer}
+.panel-item b{display:block;font-size:14px;word-break:break-word}
+.panel-item span{font-size:12px;color:#6B7A90}
+.panel-item img{width:100%;height:140px;object-fit:cover;border-radius:8px;margin-bottom:6px}
+.panel-row{display:flex;gap:6px;margin-top:6px}
+.panel-row button{margin:0!important;padding:7px!important;font-size:12px!important;flex:1}
+.lang-opt{width:100%;text-align:left;border:1px solid #E9EEF3!important;background:#F4F7FB!important;color:#1A1A1A!important;padding:12px!important;border-radius:12px;margin:6px 0!important;font-size:14px!important;cursor:pointer}
+.lang-opt.active{border-color:#0066FF!important;background:#E6F0FF!important}
 .kbd{background:#eee;border:1px solid #ddd;border-bottom-width:2px;padding:1px 6px;border-radius:6px;font-size:12px;font-family:monospace}
 @media(max-width:380px){header b{display:none}#installBtn{padding:5px 7px;font-size:10px}select{max-width:84px;font-size:10px}.icon-btn{width:32px;height:32px;min-width:32px;font-size:15px}.bubble{font-size:14px;padding:12px}}
 @media(max-width:820px){#sidebar{position:fixed;left:0;top:0;height:100dvh;box-shadow:0 0 30px rgba(0,0,0,.4)}}
-@media(min-width:821px){#chat{padding:18px 16px 10px}header{padding:0 14px}select{max-width:120px;font-size:13px}}
 </style>
 </head>
 <body>
@@ -114,93 +128,129 @@ select{border:1px solid var(--grey);background:white;padding:7px 4px;border-radi
   <button class="btn-new" onclick="newChat()">＋ New Chat</button>
   <input class="search" id="searchInput" placeholder="🔍 Search chats..." oninput="renderHistory(this.value)">
   <div class="menu">
-    <h4>Chat History</h4>
-    <div id="historyList"></div>
+    <h4>Chat History</h4><div id="historyList"></div>
     <h4>Library</h4>
-    <button>⭐ Saved</button>
-    <button onclick="showMy('images')">🖼️ My Images <span class="badge" id="imgCount">0</span></button>
-    <button onclick="showMy('docs')">📄 My Documents <span class="badge" id="docCount">0</span></button>
-    <button>🔖 Bookmarks</button>
+    <button onclick="openPanel('saved')">⭐ Saved <span class="badge" id="savedCount">0</span></button>
+    <button onclick="openPanel('images')">🖼️ My Images <span class="badge" id="imgCount">0</span></button>
+    <button onclick="openPanel('docs')">📄 My Documents <span class="badge" id="docCount">0</span></button>
+    <button onclick="openPanel('bookmarks')">🔖 Bookmarks <span class="badge" id="bmCount">0</span></button>
     <h4>Settings</h4>
     <button onclick="toggleTheme()">🌙 Dark / Light</button>
-    <button onclick="changeLang()">🌐 Language</button>
+    <button onclick="openLangModal()">🌐 Language</button>
     <button onclick="toggleReadAloud()" id="readBtn">🔊 Read Aloud: OFF</button>
-    <button onclick="openShortcuts()">⌨️ Keyboard Shortcuts</button>
-    <div class="shortcut-box">
-      <b>⌨️ Keyboard Shortcuts</b>
-      <div><span class="kbd2">Enter</span> Send &nbsp; <span class="kbd2">Shift+Enter</span> New line<br><span class="kbd2">Ctrl+K</span> New Chat &nbsp; <span class="kbd2">Ctrl+B</span> Sidebar<br><span class="kbd2">Ctrl+M</span> Mic &nbsp; <span class="kbd2">Ctrl+/</span> Shortcuts &nbsp; <span class="kbd2">Esc</span> Close</div>
-    </div>
-    <div style="height:8px"></div>
+    <!-- Keyboard Shortcuts HIDDEN - no button, no box. Shortcuts still work via keyboard. -->
   </div>
-  <div class="side-bottom"><div class="user-box" onclick="login()"><div class="avatar" id="avatar">G</div><div style="min-width:0;overflow:hidden;flex:1"><div id="userName" style="font-weight:700;font-size:14px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">Guest User</div><div style="white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-size:12px;color:#B9C9E2" id="userEmail">Tap to create account</div></div><span>›</span></div></div>
+  <div class="side-bottom"><div class="user-box" onclick="openAccount()"><div class="avatar" id="avatar">G</div><div style="min-width:0;overflow:hidden;flex:1"><div id="userName" style="font-weight:700;font-size:14px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">Guest User</div><div style="white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-size:12px;color:#B9C9E2" id="userEmail">Tap to create account</div></div><span>›</span></div></div>
 </aside>
 <main id="main">
-  <header><button class="icon-btn" onclick="toggleSidebar()">☰</button><b>SmartTech AI</b><div class="spacer"></div><button id="installBtn" onclick="installApp()">📱 Install</button><select id="langSelect" onchange="setLang(this.value)"><option value="en">🌐 English</option><option value="sw">Swahili</option><option value="fr">French</option><option value="ln">Lingala</option></select><button class="icon-btn" onclick="toggleTheme()">🌙</button><button class="icon-btn" onclick="login()">👤</button></header>
-  <button id="floatNew" onclick="newChat()" title="New Chat (Ctrl+K)">📝</button>
+  <header><button class="icon-btn" onclick="toggleSidebar()">☰</button><b>SmartTech AI</b><div class="spacer"></div><button id="installBtn" onclick="installApp()">📱 Install</button><select id="langSelect" onchange="setLang(this.value)"><option value="en">🌐 English</option><option value="sw">Swahili</option><option value="fr">French</option><option value="ln">Lingala</option></select><button class="icon-btn" onclick="toggleTheme()">🌙</button><button class="icon-btn" onclick="openAccount()">👤</button></header>
+  <button id="floatNew" onclick="newChat()" title="New Chat">📝</button>
   <div id="chat"><div class="center"><div class="welcome" id="welcomeBox"><img src="favicon.png" alt=""><h1>Welcome to SmartTech AI 📡<br><span>Get your quick responses!</span></h1><div class="tips-box"><div class="tips-btns"><button class="btn-tips" onclick="openTips()">💡 How to Use</button><button class="btn-newfeat" onclick="openWhatsNew()">✨ What's New</button></div><div class="lang-note" id="langNote">AI Language: English — Change in header to switch</div></div></div><div id="messages"></div><div class="msg ai" id="typingRow" style="display:none"><div class="ava">AI</div><div class="msg-content"><div class="bubble">Thinking...</div></div></div></div></div>
   <div id="composer"><div id="voiceBar"><div class="wave"><span></span><span></span><span></span><span></span></div><span id="voiceText" style="flex:1;min-width:0">Listening... speak now</span><button onclick="stopMic()" style="border:0;background:var(--red);color:white;padding:6px 12px;border-radius:20px;cursor:pointer">Stop</button></div><div id="uploadMenu"><button onclick="openFile('file')">📄 File</button><button onclick="openFile('photo')">🖼️ Photo</button><button onclick="openFile('camera')">📷 Camera</button></div><div class="composer-inner"><div class="input-row"><button class="mini-btn" onclick="toggleUpload()">＋</button><textarea id="input" rows="1" placeholder="Ask anything... or tap mic to speak"></textarea><button class="mini-btn" onclick="openLens()">📷</button><button class="mini-btn" onclick="toggleMic()" id="micBtn">🎤</button><button class="send" onclick="sendMsg()">➤</button></div></div></div>
 </main>
 <div id="tipsModal"><div class="tips-card" id="tipsCard"></div></div>
+<div id="panelModal"><div class="panel-card" id="panelCard"></div></div>
+<div id="langModal"><div class="panel-card"><h3>🌐 Choose Language</h3><p style="font-size:13px;color:#666">AI will answer ONLY in this language.</p><button class="lang-opt" data-lang="en" onclick="pickLang('en')">🇬🇧 English</button><button class="lang-opt" data-lang="sw" onclick="pickLang('sw')">🇰🇪 Swahili (Kiswahili)</button><button class="lang-opt" data-lang="fr" onclick="pickLang('fr')">🇫🇷 French (Français)</button><button class="lang-opt" data-lang="ln" onclick="pickLang('ln')">🇨🇬 Lingala</button><button onclick="closeModals()">Done</button></div></div>
+<div id="accountModal"><div class="panel-card" id="accountCard"></div></div>
 <div id="lensModal"><div class="lens-top"><button onclick="closeLens()">✕</button><b>Scan to ask</b><button onclick="switchCam()">⇄</button></div><div style="position:relative;flex:1;min-height:0"><video id="lensVideo" autoplay playsinline></video><div class="lens-frame"></div></div><div class="lens-bottom"><div class="lens-modes"><button class="active" onclick="setLensMode(this,'Search')">Search</button><button onclick="setLensMode(this,'Homework')">Homework</button><button onclick="setLensMode(this,'Translate')">Translate</button></div><button id="captureBtn" onclick="captureLens()">📷</button><div style="color:#ccc;font-size:12px">Point at text, homework or object • Tap to capture</div></div></div>
 <div id="lensResult"><div style="display:flex;justify-content:space-between;align-items:center"><b>Scanned Image</b><button onclick="closeLensResult()" style="border:0;background:#eee;width:36px;height:36px;border-radius:50%;cursor:pointer">✕</button></div><img id="lensImg" src=""><p style="color:#666;font-size:14px;margin:12px 0">What do you want to know about this?</p><div style="display:flex;gap:8px;flex-wrap:wrap"><button onclick="askAboutScan('What is this? Explain it')" style="padding:10px 14px;border-radius:20px;border:1px solid #ddd;background:#f4f7fb;cursor:pointer">What is this?</button><button onclick="askAboutScan('Solve this homework')" style="padding:10px 14px;border-radius:20px;border:1px solid #ddd;background:#f4f7fb;cursor:pointer">Solve homework</button><button onclick="askAboutScan('Translate this text')" style="padding:10px 14px;border-radius:20px;border:1px solid #ddd;background:#f4f7fb;cursor:pointer">Translate</button></div><input id="lensQ" placeholder="Ask about this image..." style="margin-top:12px;padding:12px;border:1px solid #ddd;border-radius:12px;outline:none;width:100%"><button onclick="askAboutScan(document.getElementById('lensQ').value||'Explain this image')" style="margin-top:10px;padding:12px;border:0;background:#0066FF;color:white;border-radius:12px;font-weight:600;cursor:pointer">Ask SmartTech AI →</button></div>
 <input type="file" id="fileInput" accept=".pdf,.doc,.docx,.txt,.xls,.xlsx,.ppt,.pptx" onchange="handleFile(this)"><input type="file" id="camInput" accept="image/*" capture="environment" onchange="handleFile(this)"><input type="file" id="photoInput" accept="image/*" onchange="handleFile(this)">
 <script>
 let currentUser = JSON.parse(localStorage.getItem('st_user')||'null');
-let deferredPrompt = null; let readAloudOn = false; let lensStream = null, lensMode = 'Search', usingFront = false; let recog = null, micOn = false; let micBaseText = '';
+let deferredPrompt = null; let readAloudOn = localStorage.getItem('st_read')==='1'; let lensStream = null, lensMode = 'Search', usingFront = false; let recog = null, micOn = false; let micBaseText = '';
 let currentLang = localStorage.getItem('st_lang')||'en';
-let currentChatId = null;
-let chatHistory = [];
+let currentChatId = null; let chatHistory = [];
 let allChats = JSON.parse(localStorage.getItem('st_all_chats')||'[]');
+let savedList = JSON.parse(localStorage.getItem('st_saved')||'[]');
+let bookmarkList = JSON.parse(localStorage.getItem('st_bookmarks')||'[]');
+let imageList = JSON.parse(localStorage.getItem('st_images')||'[]');
+let docList = JSON.parse(localStorage.getItem('st_docs')||'[]');
+if(localStorage.getItem('st_theme')==='dark') document.body.classList.add('dark');
 if(currentUser){ document.getElementById('userName').textContent=currentUser.name; document.getElementById('userEmail').textContent=currentUser.email; document.getElementById('avatar').textContent=currentUser.name[0].toUpperCase(); }
-document.getElementById('langSelect').value=currentLang; updateLangNote();
-function updateLangNote(){ let names={en:'English',sw:'Swahili',fr:'French',ln:'Lingala'}; document.getElementById('langNote').textContent='AI Language: '+names[currentLang]+' — Change in header to switch'; }
+document.getElementById('langSelect').value=currentLang; updateLangNote(); updateCounts(); updateReadBtn();
+function updateCounts(){ document.getElementById('savedCount').textContent=savedList.length; document.getElementById('imgCount').textContent=imageList.length; document.getElementById('docCount').textContent=docList.length; document.getElementById('bmCount').textContent=bookmarkList.length; }
+function updateReadBtn(){ document.getElementById('readBtn').textContent='🔊 Read Aloud: '+(readAloudOn?'ON':'OFF'); }
+function updateLangNote(){ let n={en:'English',sw:'Swahili',fr:'French',ln:'Lingala'}; document.getElementById('langNote').textContent='AI Language: '+n[currentLang]+' — Change in header to switch'; }
 function setLang(v){ currentLang=v; localStorage.setItem('st_lang',v); updateLangNote(); }
+function pickLang(v){ setLang(v); document.getElementById('langSelect').value=v; document.querySelectorAll('.lang-opt').forEach(b=>b.classList.toggle('active',b.dataset.lang===v)); closeModals(); }
+function openLangModal(){ document.querySelectorAll('.lang-opt').forEach(b=>b.classList.toggle('active',b.dataset.lang===currentLang)); document.getElementById('langModal').classList.add('open'); }
 function toggleSidebar(){ document.getElementById('sidebar').classList.toggle('hidden'); }
-/* === REAL CHAT HISTORY === */
+function closeModals(){ ['tipsModal','panelModal','accountModal','langModal'].forEach(id=>document.getElementById(id).classList.remove('open')); }
+/* HISTORY */
 function saveAllChats(){ localStorage.setItem('st_all_chats',JSON.stringify(allChats)); }
 function timeAgo(ts){ let d=Date.now()-ts; if(d<60000) return 'Now'; if(d<3600000) return Math.floor(d/60000)+'m ago'; if(d<86400000) return Math.floor(d/3600000)+'h ago'; return new Date(ts).toLocaleDateString(); }
 function renderHistory(filter){
   let list=document.getElementById('historyList'); let q=(filter||'').toLowerCase();
   let filtered=allChats.filter(c=>!q||c.title.toLowerCase().includes(q)||c.messages.some(m=>m.content.toLowerCase().includes(q)));
-  if(!filtered.length){ list.innerHTML='<div class="empty-hist">'+(q?'No chats found for "'+q+'"':'No chats yet.<br>Ask something to start your history. Top chats will appear here.')+'</div>'; return; }
-  list.innerHTML = filtered.slice().reverse().map(c=>{
-    let safe=c.title.replace(/</g,'&lt;');
-    return `<button class="${c.id===currentChatId?'active':''}" onclick="openChat('${c.id}')"><span class="htitle">💬 ${safe}</span><span class="htime">${timeAgo(c.time)}</span><span class="del" onclick="event.stopPropagation();deleteChat('${c.id}')">🗑️</span></button>`;
-  }).join('');
+  if(!filtered.length){ list.innerHTML='<div class="empty-hist">'+(q?'No chats found for "'+q+'"':'No chats yet.<br>Ask something to start.')+'</div>'; return; }
+  list.innerHTML=filtered.slice().reverse().map(c=>`<button class="${c.id===currentChatId?'active':''}" onclick="openChat('${c.id}')"><span class="htitle">💬 ${c.title.replace(/</g,'&lt;')}</span><span class="htime">${timeAgo(c.time)}</span><span class="del" onclick="event.stopPropagation();deleteChat('${c.id}')">🗑️</span></button>`).join('');
 }
-function newChat(){ if(chatHistory.length && currentChatId){ /* already saved live */ } currentChatId=null; chatHistory=[]; document.getElementById('messages').innerHTML=''; document.getElementById('welcomeBox').style.display='block'; document.getElementById('input').focus(); renderHistory(document.getElementById('searchInput').value); }
-function openChat(id){
-  let c=allChats.find(x=>x.id===id); if(!c) return;
-  currentChatId=id; chatHistory=JSON.parse(JSON.stringify(c.messages));
-  document.getElementById('welcomeBox').style.display='none';
-  document.getElementById('messages').innerHTML='';
-  c.messages.forEach(m=>addMsg(m.role==='user'?'user':'ai', m.content, true));
-  if(window.innerWidth<820) document.getElementById('sidebar').classList.add('hidden');
-  renderHistory(document.getElementById('searchInput').value);
-}
+function newChat(){ currentChatId=null; chatHistory=[]; document.getElementById('messages').innerHTML=''; document.getElementById('welcomeBox').style.display='block'; document.getElementById('input').focus(); renderHistory(document.getElementById('searchInput').value); }
+function openChat(id){ let c=allChats.find(x=>x.id===id); if(!c) return; currentChatId=id; chatHistory=JSON.parse(JSON.stringify(c.messages)); document.getElementById('welcomeBox').style.display='none'; document.getElementById('messages').innerHTML=''; c.messages.forEach(m=>addMsg(m.role==='user'?'user':'ai',m.content,true)); if(window.innerWidth<820) document.getElementById('sidebar').classList.add('hidden'); renderHistory(document.getElementById('searchInput').value); }
 function deleteChat(id){ if(!confirm('Delete this chat?')) return; allChats=allChats.filter(c=>c.id!==id); saveAllChats(); if(currentChatId===id) newChat(); renderHistory(document.getElementById('searchInput').value); }
-function ensureCurrentChat(firstQ){
-  if(!currentChatId){
-    currentChatId='chat_'+Date.now()+'_'+Math.random().toString(36).slice(2,7);
-    allChats.push({id:currentChatId, title:firstQ.slice(0,55), time:Date.now(), messages:[]});
+function ensureCurrentChat(firstQ){ if(!currentChatId){ currentChatId='chat_'+Date.now()+'_'+Math.random().toString(36).slice(2,7); allChats.push({id:currentChatId,title:firstQ.slice(0,55),time:Date.now(),messages:[]}); } let c=allChats.find(x=>x.id===currentChatId); if(c){ c.time=Date.now(); c.messages=JSON.parse(JSON.stringify(chatHistory)); } saveAllChats(); renderHistory(document.getElementById('searchInput').value); }
+/* PANELS - EVERY TAB WORKS */
+function openPanel(type){
+  let card=document.getElementById('panelCard');
+  if(type==='saved'){
+    if(!savedList.length) card.innerHTML=`<h3>⭐ Saved</h3><p style="color:#666;font-size:14px">No saved answers yet.<br>Tap ⭐ Save on any AI answer to save it here.</p><button onclick="closeModals()">Close</button>`;
+    else card.innerHTML=`<h3>⭐ Saved (${savedList.length})</h3>`+savedList.slice().reverse().map((s,i)=>`<div class="panel-item" onclick="showSaved(${savedList.length-1-i})"><b>${s.title}</b><span>${new Date(s.time).toLocaleString()}</span><div style="font-size:13px;color:#333;white-space:pre-wrap;max-height:70px;overflow:hidden">${s.text.slice(0,160)}</div></div>`).join('')+`<button onclick="closeModals()">Close</button>`;
   }
-  let c=allChats.find(x=>x.id===currentChatId); if(c){ c.time=Date.now(); c.messages=JSON.parse(JSON.stringify(chatHistory)); }
-  saveAllChats(); renderHistory(document.getElementById('searchInput').value);
+  if(type==='images'){
+    if(!imageList.length) card.innerHTML=`<h3>🖼️ My Images</h3><p style="color:#666;font-size:14px">No images yet.<br>Type: Create image of a fish</p><button onclick="closeModals()">Close</button>`;
+    else card.innerHTML=`<h3>🖼️ My Images (${imageList.length})</h3>`+imageList.slice().reverse().map((im,i)=>`<div class="panel-item"><img src="${im.url}"><b>${im.topic}</b><span>${new Date(im.time).toLocaleString()}</span><div class="panel-row"><button onclick="window.open('${im.url}','_blank')">⬇️ Open</button><button onclick="deleteImage(${imageList.length-1-i})" style="background:#FF3B30!important">🗑️ Delete</button></div></div>`).join('')+`<button onclick="closeModals()">Close</button>`;
+  }
+  if(type==='docs'){
+    if(!docList.length) card.innerHTML=`<h3>📄 My Documents</h3><p style="color:#666;font-size:14px">No documents yet.<br>Type: Create Word document about Photosynthesis</p><button onclick="closeModals()">Close</button>`;
+    else card.innerHTML=`<h3>📄 My Documents (${docList.length})</h3>`+docList.slice().reverse().map((d,i)=>`<div class="panel-item"><b>📄 ${d.type} — ${d.topic}</b><span>${new Date(d.time).toLocaleString()}</span><div class="panel-row"><button onclick="downloadDoc(${docList.length-1-i})">⬇️ Download Again</button><button onclick="deleteDoc(${docList.length-1-i})" style="background:#FF3B30!important">🗑️ Delete</button></div></div>`).join('')+`<button onclick="closeModals()">Close</button>`;
+  }
+  if(type==='bookmarks'){
+    if(!bookmarkList.length) card.innerHTML=`<h3>🔖 Bookmarks</h3><p style="color:#666;font-size:14px">No bookmarks yet.<br>Tap 🔖 Bookmark on any AI answer.</p><button onclick="closeModals()">Close</button>`;
+    else card.innerHTML=`<h3>🔖 Bookmarks (${bookmarkList.length})</h3>`+bookmarkList.slice().reverse().map((s,i)=>`<div class="panel-item" onclick="showSaved(${bookmarkList.length-1-i},true)"><b>${s.title}</b><span>${new Date(s.time).toLocaleString()}</span><div style="font-size:13px;color:#333;white-space:pre-wrap;max-height:70px;overflow:hidden">${s.text.slice(0,160)}</div></div>`).join('')+`<button onclick="closeModals()">Close</button>`;
+  }
+  document.getElementById('panelModal').classList.add('open');
+  if(window.innerWidth<820) document.getElementById('sidebar').classList.add('hidden');
 }
-function loadHistory(q){ document.getElementById('input').value=q; autoGrow(); sendMsg(); }
-function showMy(t){ alert(t==='images'?'Your Images':'Your Documents'); }
-function toggleTheme(){ document.body.style.filter = document.body.style.filter ? '' : 'invert(0.92) hue-rotate(180deg)'; }
-function changeLang(){ let l=prompt('Language: en=English, sw=Swahili, fr=French, ln=Lingala. Current: '+currentLang); if(l && ['en','sw','fr','ln'].includes(l.toLowerCase())){ setLang(l.toLowerCase()); document.getElementById('langSelect').value=currentLang; } }
-function toggleReadAloud(){ readAloudOn=!readAloudOn; document.getElementById('readBtn').textContent='🔊 Read Aloud: '+(readAloudOn?'ON':'OFF'); if(!readAloudOn && 'speechSynthesis' in window) speechSynthesis.cancel(); }
-function login(){ if(currentUser){ alert('Logged in as: '+currentUser.name); return; } let name=prompt('Your Name?'); if(!name) return; let email=prompt('Your Email?'); if(!email) return; currentUser={name,email}; localStorage.setItem('st_user',JSON.stringify(currentUser)); document.getElementById('userName').textContent=name; document.getElementById('userEmail').textContent=email; alert('Welcome '+name); }
+function showSaved(idx,isBm){
+  let list=isBm?bookmarkList:savedList; let s=list[idx]; if(!s) return; closeModals(); newChat(); document.getElementById('welcomeBox').style.display='none'; addMsg('user',s.title); addMsg('ai',s.text); chatHistory=[{role:'user',content:s.title},{role:'assistant',content:s.text}]; ensureCurrentChat(s.title);
+}
+function deleteImage(idx){ if(!confirm('Delete image?')) return; imageList.splice(idx,1); localStorage.setItem('st_images',JSON.stringify(imageList)); updateCounts(); openPanel('images'); }
+function deleteDoc(idx){ if(!confirm('Delete document?')) return; docList.splice(idx,1); localStorage.setItem('st_docs',JSON.stringify(docList)); updateCounts(); openPanel('docs'); }
+function downloadDoc(idx){ let d=docList[idx]; if(!d) return; createDocFile(d.type,d.topic,true); }
+function saveAnswer(btn){
+  let bubble=btn.closest('.bubble'); let text=bubble.textContent.replace('CopyImageDocumentShareSaveBookmark','').trim();
+  let title=chatHistory[chatHistory.length-2]?.content||text.slice(0,50);
+  if(savedList.some(s=>s.text===text)){ alert('Already saved'); return; }
+  savedList.push({title:title.slice(0,60),text,time:Date.now()}); localStorage.setItem('st_saved',JSON.stringify(savedList)); updateCounts(); alert('✅ Saved! Find it in Saved.');
+}
+function bookmarkAnswer(btn){
+  let bubble=btn.closest('.bubble'); let text=bubble.textContent.replace('CopyImageDocumentShareSaveBookmark','').trim();
+  let title=chatHistory[chatHistory.length-2]?.content||text.slice(0,50);
+  if(bookmarkList.some(s=>s.text===text)){ alert('Already bookmarked'); return; }
+  bookmarkList.push({title:title.slice(0,60),text,time:Date.now()}); localStorage.setItem('st_bookmarks',JSON.stringify(bookmarkList)); updateCounts(); alert('🔖 Bookmarked!');
+}
+/* ACCOUNT */
+function openAccount(){
+  let card=document.getElementById('accountCard');
+  if(currentUser){
+    card.innerHTML=`<h3>👤 My Account</h3><div style="text-align:center"><div class="avatar" style="width:60px;height:60px;font-size:24px;margin:0 auto">${currentUser.name[0].toUpperCase()}</div><p style="font-weight:700;margin-top:8px">${currentUser.name}</p><p style="color:#666;font-size:13px">${currentUser.email}</p><p style="font-size:12px;color:#666;margin-top:8px">Chats: ${allChats.length} • Saved: ${savedList.length} • Images: ${imageList.length}</p></div><button onclick="editAccount()">✏️ Edit Profile</button><button onclick="logoutAccount()" style="background:#FF3B30!important">🚪 Log Out</button><button onclick="closeModals()" style="background:#E9EEF3!important;color:#1A1A1A!important">Close</button>`;
+  } else {
+    card.innerHTML=`<h3>👤 Create Account</h3><p style="font-size:13px;color:#666">Save your chats and profile on this device.</p><input id="accName" placeholder="Your Name" style="width:100%;padding:12px;border:1px solid #ddd;border-radius:12px;margin:8px 0;outline:none"><input id="accEmail" placeholder="Your Email" style="width:100%;padding:12px;border:1px solid #ddd;border-radius:12px;margin:4px 0;outline:none"><button onclick="saveAccount()">Create Account</button><button onclick="closeModals()" style="background:#E9EEF3!important;color:#1A1A1A!important">Cancel</button>`;
+  }
+  document.getElementById('accountModal').classList.add('open');
+}
+function saveAccount(){ let n=document.getElementById('accName').value.trim(); let e=document.getElementById('accEmail').value.trim(); if(!n||!e){ alert('Enter Name and Email'); return; } currentUser={name:n,email:e}; localStorage.setItem('st_user',JSON.stringify(currentUser)); document.getElementById('userName').textContent=n; document.getElementById('userEmail').textContent=e; document.getElementById('avatar').textContent=n[0].toUpperCase(); closeModals(); alert('Welcome '+n); }
+function editAccount(){ currentUser=null; localStorage.removeItem('st_user'); document.getElementById('userName').textContent='Guest User'; document.getElementById('userEmail').textContent='Tap to create account'; document.getElementById('avatar').textContent='G'; openAccount(); }
+function logoutAccount(){ if(!confirm('Log out? Your chats stay on device.')) return; currentUser=null; localStorage.removeItem('st_user'); document.getElementById('userName').textContent='Guest User'; document.getElementById('userEmail').textContent='Tap to create account'; document.getElementById('avatar').textContent='G'; closeModals(); }
+/* SETTINGS - ALL WORK */
+function toggleTheme(){ let dark=document.body.classList.toggle('dark'); localStorage.setItem('st_theme',dark?'dark':'light'); }
+function toggleReadAloud(){ readAloudOn=!readAloudOn; localStorage.setItem('st_read',readAloudOn?'1':'0'); updateReadBtn(); if(!readAloudOn && 'speechSynthesis' in window) speechSynthesis.cancel(); if(readAloudOn) alert('Read Aloud ON — AI will speak answers.'); }
 function toggleUpload(){ let m=document.getElementById('uploadMenu'); m.style.display=m.style.display==='block'?'none':'block'; }
 function openFile(type){ document.getElementById('uploadMenu').style.display='none'; if(type==='file') document.getElementById('fileInput').click(); if(type==='photo') document.getElementById('photoInput').click(); if(type==='camera') document.getElementById('camInput').click(); }
 function handleFile(el){ if(el.files[0]){ document.getElementById('input').value='Explain this file: '+el.files[0].name; autoGrow(); sendMsg(); } }
 function autoGrow(){ let t=document.getElementById('input'); t.style.height='auto'; t.style.height=Math.min(t.scrollHeight,100)+'px'; }
-function openTips(){ document.getElementById('tipsCard').innerHTML=`<h3>How to use SmartTech AI</h3><p style="font-size:14px;color:#666">Your smart assistant for learning, homework, work and creativity.</p><ul><li>Type or Speak: Ask anything, or tap mic.</li><li>Scan: Tap camera to scan homework.</li><li>Create: Type Create image of... or Create Word / PDF / PPT / Excel...</li><li>History: All chats save automatically. Click any chat to reopen.</li><li>Language: Pick in header. AI answers ONLY in that language.</li></ul><button onclick="closeTips()">Got it</button>`; document.getElementById('tipsModal').classList.add('open'); }
-function openWhatsNew(){ document.getElementById('tipsCard').innerHTML=`<h3>What's New</h3><ul><li>Real Chat History: Click any past chat to reopen.</li><li>One Language Mode: AI locks to your chosen language.</li><li>Premium Precise Answers: Short, structured, professional.</li><li>No stars, no hashtags. Clean official style.</li><li>Keyboard Shortcuts always visible in sidebar.</li></ul><button onclick="closeTips()">Close</button>`; document.getElementById('tipsModal').classList.add('open'); }
-function openShortcuts(){ document.getElementById('tipsCard').innerHTML=`<h3>Keyboard Shortcuts</h3><ul><li><span class="kbd">Enter</span> Send</li><li><span class="kbd">Shift</span> + <span class="kbd">Enter</span> New line</li><li><span class="kbd">Ctrl</span> + <span class="kbd">K</span> New Chat</li><li><span class="kbd">Ctrl</span> + <span class="kbd">B</span> Sidebar</li><li><span class="kbd">Ctrl</span> + <span class="kbd">M</span> Mic</li><li><span class="kbd">Ctrl</span> + <span class="kbd">/</span> Shortcuts</li><li><span class="kbd">Esc</span> Close / Stop mic</li></ul><button onclick="closeTips()">Close</button>`; document.getElementById('tipsModal').classList.add('open'); }
-function closeTips(){ document.getElementById('tipsModal').classList.remove('open'); }
+function openTips(){ document.getElementById('tipsCard').innerHTML=`<h3>How to use SmartTech AI</h3><ul><li>Type or Speak: Ask anything, or tap mic.</li><li>Scan: Tap camera to scan homework.</li><li>Create: Type Create image of... or Create Word / PDF / PPT / Excel...</li><li>History: All chats save. Click any chat to reopen.</li><li>Saved / Bookmarks: Tap Save or Bookmark on any answer.</li><li>Language: Pick in header. AI answers ONLY in that language.</li><li>Examples: Type give examples to get 3 examples.</li></ul><button onclick="closeModals()">Got it</button>`; document.getElementById('tipsModal').classList.add('open'); }
+function openWhatsNew(){ document.getElementById('tipsCard').innerHTML=`<h3>What's New</h3><ul><li>Every tab works: Saved, Images, Documents, Bookmarks, Account.</li><li>Real Dark Mode that saves.</li><li>One Language Mode: AI locks to your language.</li><li>Examples only when you ask for them.</li><li>No stars, no hashtags. Clean official style.</li></ul><button onclick="closeModals()">Close</button>`; document.getElementById('tipsModal').classList.add('open'); }
 async function openLens(){ document.getElementById('lensModal').classList.add('open'); try{ lensStream = await navigator.mediaDevices.getUserMedia({video:{facingMode: usingFront?'user':'environment'}}); document.getElementById('lensVideo').srcObject = lensStream; }catch(e){ alert('Please allow camera permission.'); closeLens(); } }
 function closeLens(){ document.getElementById('lensModal').classList.remove('open'); if(lensStream){ lensStream.getTracks().forEach(t=>t.stop()); lensStream=null; } }
 async function switchCam(){ usingFront=!usingFront; if(lensStream) lensStream.getTracks().forEach(t=>t.stop()); lensStream=await navigator.mediaDevices.getUserMedia({video:{facingMode:usingFront?'user':'environment'}}); document.getElementById('lensVideo').srcObject=lensStream; }
@@ -251,14 +301,16 @@ async function sendMsg(){
 }
 function generateAnswer(q){
   let low=q.toLowerCase();
+  let wantsEx = /example|examples|mifano|exemple|ndakisa/i.test(low);
+  let exBlock = wantsEx ? "\n\nExamples:\n1. Tilapia in Lake Victoria uses gills to breathe and fins to swim.\n2. A catfish in a river uses whiskers to find food in muddy water.\n3. A shark in the ocean uses its strong tail to swim fast and catch prey." : "";
   if(low.includes('create')||low.includes('generate')||low.includes('make')){
     if(low.includes('image')||low.includes('picture')||low.includes('photo')||low.includes('diagram')){ let topic=q.replace(/create|generate|make|an image|a picture|image|of/gi,'').trim()||q; createImage(topic); return "Image created for: "+topic+"\nCheck the new tab to download it."; }
     if(low.includes('word')||low.includes('pdf')||low.includes('ppt')||low.includes('powerpoint')||low.includes('excel')||low.includes('document')||low.includes('doc')){ let type=low.includes('pdf')?'PDF':low.includes('ppt')||low.includes('powerpoint')?'PPT':low.includes('excel')?'Excel':'Word'; createDocFile(type,q); return type+" created for: "+q; }
   }
-  if(low.includes('photosynthesis')) return "Photosynthesis is the process by which green plants make their own food using sunlight, water and carbon dioxide.\n\n1. Sunlight is captured by chlorophyll in the leaves\n2. Water from the roots and carbon dioxide from the air meet in the leaf\n3. The plant produces glucose and releases oxygen\n\nExample: A maize plant in sunlight makes food for growth.\nWhy it matters: It provides food and oxygen for all life on Earth.";
-  if(low.includes('gravity')) return "Gravity is the force that pulls objects toward each other.\n\n1. The larger the object, the stronger the pull\n2. Earth's gravity pulls everything toward its centre\n3. That is why objects fall down, not up\n\nExample: An apple falls from a tree to the ground.\nWhy it matters: It keeps us on Earth and the Moon around Earth.";
-  if(low.includes('fish')) return "A fish is a cold-blooded animal that lives entirely in water and has a backbone.\n\n1. Lives in water: Fish live in fresh water like rivers and lakes, or salt water like oceans\n2. Breathes with gills: Fish use gills on the sides of their heads to breathe from water\n3. Swims with fins: Fish use fins and a tail to swim and balance\n4. Covered in scales: Most fish have slippery scales for protection\n5. Cold-blooded: Body temperature changes with the water around it\n\nExample: Tilapia in Lake Victoria uses gills to breathe and fins to swim.\nWhy it matters: Fish are a major source of food and income in Kenya.";
-  return q+"\n\n1. Definition: "+q+" is an important concept used in education and daily life.\n2. Example: Think of a real-life example you see every day.\n3. Why it matters: It helps you understand the world better and pass exams.\n\nAsk me: Explain simpler, Give example, or Create an image of this.";
+  if(low.includes('photosynthesis')) return "Photosynthesis is the process by which green plants make their own food using sunlight, water and carbon dioxide.\n\n1. Sunlight is captured by chlorophyll in the leaves\n2. Water from the roots and carbon dioxide from the air meet in the leaf\n3. The plant produces glucose and releases oxygen\n\nWhy it matters: It provides food and oxygen for all life on Earth." + (wantsEx ? "\n\nExamples:\n1. Maize plant in sunlight makes food for growth.\n2. A mango tree uses photosynthesis to produce mangoes.\n3. Algae in a pond makes oxygen for fish." : "");
+  if(low.includes('gravity')) return "Gravity is the force that pulls objects toward each other.\n\n1. The larger the object, the stronger the pull\n2. Earth's gravity pulls everything toward its centre\n3. That is why objects fall down, not up\n\nWhy it matters: It keeps us on Earth and the Moon around Earth." + (wantsEx ? "\n\nExamples:\n1. An apple falls from a tree to the ground.\n2. A ball thrown up comes back down.\n3. The Moon stays around Earth because of gravity." : "");
+  if(low.includes('fish')) return "A fish is a cold-blooded animal that lives entirely in water and has a backbone.\n\n1. Lives in water: Fish live in fresh water like rivers and lakes, or salt water like oceans\n2. Breathes with gills: Fish use gills on the sides of their heads to breathe from water\n3. Swims with fins: Fish use fins and a tail to swim and balance\n4. Covered in scales: Most fish have slippery scales for protection\n5. Cold-blooded: Body temperature changes with the water around it\n\nWhy it matters: Fish are a major source of food and income in Kenya." + exBlock;
+  return q+"\n\n1. Definition: "+q+" is an important concept used in education and daily life.\n2. Example: Think of a real-life example you see every day.\n3. Why it matters: It helps you understand the world better and pass exams.\n\nAsk me: Explain simpler, Give examples, or Create an image of this.";
 }
 function addMsg(who,text,fromHistory){
   let wrap=document.createElement('div'); wrap.className='msg '+who;
@@ -266,16 +318,27 @@ function addMsg(who,text,fromHistory){
   else { wrap.innerHTML=`<div class="ava">You</div><div class="msg-content"><div class="bubble"></div></div>`; }
   let bubble=wrap.querySelector('.bubble');
   if(who==='ai'){ bubble.innerHTML=formatAnswer(text); } else { bubble.textContent=text; }
-  if(who==='ai'){ let act=document.createElement('div'); act.className='actions'; act.innerHTML=`<button onclick="copyText(this)">📋 Copy</button><button onclick="createImagePrompt()">🖼️ Image</button><button onclick="createDocFile('Word','')">📄 Document</button><button onclick="shareAns()">🔗 Share</button>`; bubble.appendChild(act); }
+  if(who==='ai'){ let act=document.createElement('div'); act.className='actions'; act.innerHTML=`<button onclick="copyText(this)">📋 Copy</button><button onclick="createImagePrompt()">🖼️ Image</button><button onclick="createDocFile('Word','')">📄 Document</button><button onclick="saveAnswer(this)">⭐ Save</button><button onclick="bookmarkAnswer(this)">🔖 Bookmark</button>`; bubble.appendChild(act); }
   document.getElementById('messages').appendChild(wrap);
   document.getElementById('chat').scrollTop=document.getElementById('chat').scrollHeight;
 }
 function copyText(b){ navigator.clipboard.writeText(b.parentElement.parentElement.textContent); }
 function speak(t){ if('speechSynthesis' in window){ speechSynthesis.cancel(); let u=new SpeechSynthesisUtterance(plainTextForSpeech(formatAnswer(t)).slice(0,400)); u.lang = currentLang==='sw'?'sw-KE':currentLang==='fr'?'fr-FR':currentLang==='ln'?'ln-CD':'en-US'; speechSynthesis.speak(u); } }
-function shareAns(){ alert('Link copied'); }
 function createImagePrompt(){ let p=prompt('What image?'); if(p) createImage(p); }
-function createImage(topic){ let url='https://image.pollinations.ai/prompt/'+encodeURIComponent(topic+' educational, clean, white background')+'?width=800&height=600&seed='+Date.now(); window.open(url,'_blank'); let c=parseInt(document.getElementById('imgCount').textContent||'0')+1; document.getElementById('imgCount').textContent=c; }
-function createDocFile(type,q){ let content="SmartTech AI\n\nTopic: "+q+"\n\nThis document was created by SmartTech AI."; let blob,name; if(type==='PDF'){ window.print(); return; } if(type==='Excel'){ blob=new Blob(["Topic\n"+q],{type:'text/csv'}); name='smarttech.csv'; } else if(type==='PPT'){ blob=new Blob([content],{type:'text/plain'}); name='smarttech.txt'; } else { blob=new Blob([content],{type:'text/plain'}); name='smarttech.doc'; } let a=document.createElement('a'); a.href=URL.createObjectURL(blob); a.download=name; a.click(); let c=parseInt(document.getElementById('docCount').textContent||'0')+1; document.getElementById('docCount').textContent=c; }
+function createImage(topic){
+  let url='https://image.pollinations.ai/prompt/'+encodeURIComponent(topic+' educational, clean, white background')+'?width=800&height=600&seed='+Date.now();
+  imageList.push({topic,url,time:Date.now()}); localStorage.setItem('st_images',JSON.stringify(imageList)); updateCounts();
+  window.open(url,'_blank');
+}
+function createDocFile(type,q,skipAdd){
+  if(!skipAdd){ docList.push({type,topic:q||'Document',time:Date.now()}); localStorage.setItem('st_docs',JSON.stringify(docList)); updateCounts(); }
+  let content="SmartTech AI\n\nTopic: "+(q||'Document')+"\n\nThis document was created by SmartTech AI."; let blob,name;
+  if(type==='PDF'){ window.print(); return; }
+  if(type==='Excel'){ blob=new Blob(["Topic\n"+q],{type:'text/csv'}); name='smarttech.csv'; }
+  else if(type==='PPT'){ blob=new Blob([content],{type:'text/plain'}); name='smarttech.txt'; }
+  else { blob=new Blob([content],{type:'text/plain'}); name='smarttech.doc'; }
+  let a=document.createElement('a'); a.href=URL.createObjectURL(blob); a.download=name; a.click();
+}
 function isInstalled(){ return window.matchMedia('(display-mode: standalone)').matches || window.navigator.standalone === true || localStorage.getItem('st_installed')==='1'; }
 function updateInstallBtn(){ let btn=document.getElementById('installBtn'); if(!btn) return; if(isInstalled()){ btn.classList.add('hidden-install'); } else { btn.classList.remove('hidden-install'); btn.textContent='📱 Install'; } }
 window.addEventListener('beforeinstallprompt',e=>{ e.preventDefault(); deferredPrompt=e; updateInstallBtn(); });
@@ -285,13 +348,14 @@ updateInstallBtn(); renderHistory('');
 let inputEl=document.getElementById('input');
 inputEl.addEventListener('input', autoGrow);
 inputEl.addEventListener('keydown', e=>{ if(e.key==='Enter' && !e.shiftKey){ e.preventDefault(); sendMsg(); } });
+/* Keyboard shortcuts HIDDEN - work but not shown anywhere */
 document.addEventListener('keydown', e=>{
   let isTyping=document.activeElement===inputEl;
-  if(e.key==='Escape'){ if(micOn) stopMic(); if('speechSynthesis' in window) speechSynthesis.cancel(); document.getElementById('tipsModal').classList.remove('open'); closeLens(); closeLensResult(); return; }
-  if(e.ctrlKey||e.metaKey){ let k=e.key.toLowerCase(); if(k==='k'){ e.preventDefault(); newChat(); } if(k==='b'){ e.preventDefault(); toggleSidebar(); } if(k==='m'){ e.preventDefault(); toggleMic(); } if(k==='u'){ e.preventDefault(); toggleUpload(); } if(k==='l'){ e.preventDefault(); inputEl.focus(); } if(k==='/'){ e.preventDefault(); openShortcuts(); } }
+  if(e.key==='Escape'){ if(micOn) stopMic(); if('speechSynthesis' in window) speechSynthesis.cancel(); closeModals(); closeLens(); closeLensResult(); return; }
+  if(e.ctrlKey||e.metaKey){ let k=e.key.toLowerCase(); if(k==='k'){ e.preventDefault(); newChat(); } if(k==='b'){ e.preventDefault(); toggleSidebar(); } if(k==='m'){ e.preventDefault(); toggleMic(); } if(k==='u'){ e.preventDefault(); toggleUpload(); } if(k==='l'){ e.preventDefault(); inputEl.focus(); } }
   if(e.key==='/' && !isTyping && document.activeElement.tagName!=='INPUT' && document.activeElement.tagName!=='SELECT'){ e.preventDefault(); inputEl.focus(); }
 });
-document.addEventListener('click',e=>{ if(!e.target.closest('#composer')) document.getElementById('uploadMenu').style.display='none'; if(e.target.id==='tipsModal') closeTips(); });
+document.addEventListener('click',e=>{ if(!e.target.closest('#composer')) document.getElementById('uploadMenu').style.display='none'; if(e.target.id==='tipsModal'||e.target.id==='panelModal'||e.target.id==='accountModal'||e.target.id==='langModal') closeModals(); });
 </script>
 <script>if ('serviceWorker' in navigator) { window.addEventListener('load', () => { navigator.serviceWorker.register('./sw.js').catch(()=>{}); }); }</script>
 </body>
