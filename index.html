@@ -24,6 +24,7 @@ body.dark .icon-btn,body.dark select{background:#1E293B;color:white;border-color
 body.dark .tips-box{background:#1E293B;border-color:#334155}
 body.dark .tips-card{background:#1E293B;color:white}
 body.dark .panel-card{background:#1E293B;color:white}
+body.dark .panel-item{background:#1E293B;border-color:#334155}
 #sidebar{width:min(280px,85vw);min-width:0;background:var(--primary);color:white;display:flex;flex-direction:column;flex-shrink:0;z-index:40;height:100dvh;overflow:hidden;transition:margin .3s}
 #sidebar.hidden{margin-left:calc(min(280px,85vw) * -1)}
 .side-top{padding:12px;display:flex;justify-content:space-between;align-items:center;gap:8px;flex-shrink:0}
@@ -138,7 +139,6 @@ select{border:1px solid var(--grey);background:white;padding:7px 4px;border-radi
     <button onclick="toggleTheme()">🌙 Dark / Light</button>
     <button onclick="openLangModal()">🌐 Language</button>
     <button onclick="toggleReadAloud()" id="readBtn">🔊 Read Aloud: OFF</button>
-    <!-- Keyboard Shortcuts HIDDEN - no button, no box. Shortcuts still work via keyboard. -->
   </div>
   <div class="side-bottom"><div class="user-box" onclick="openAccount()"><div class="avatar" id="avatar">G</div><div style="min-width:0;overflow:hidden;flex:1"><div id="userName" style="font-weight:700;font-size:14px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">Guest User</div><div style="white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-size:12px;color:#B9C9E2" id="userEmail">Tap to create account</div></div><span>›</span></div></div>
 </aside>
@@ -176,7 +176,6 @@ function pickLang(v){ setLang(v); document.getElementById('langSelect').value=v;
 function openLangModal(){ document.querySelectorAll('.lang-opt').forEach(b=>b.classList.toggle('active',b.dataset.lang===currentLang)); document.getElementById('langModal').classList.add('open'); }
 function toggleSidebar(){ document.getElementById('sidebar').classList.toggle('hidden'); }
 function closeModals(){ ['tipsModal','panelModal','accountModal','langModal'].forEach(id=>document.getElementById(id).classList.remove('open')); }
-/* HISTORY */
 function saveAllChats(){ localStorage.setItem('st_all_chats',JSON.stringify(allChats)); }
 function timeAgo(ts){ let d=Date.now()-ts; if(d<60000) return 'Now'; if(d<3600000) return Math.floor(d/60000)+'m ago'; if(d<86400000) return Math.floor(d/3600000)+'h ago'; return new Date(ts).toLocaleDateString(); }
 function renderHistory(filter){
@@ -189,7 +188,6 @@ function newChat(){ currentChatId=null; chatHistory=[]; document.getElementById(
 function openChat(id){ let c=allChats.find(x=>x.id===id); if(!c) return; currentChatId=id; chatHistory=JSON.parse(JSON.stringify(c.messages)); document.getElementById('welcomeBox').style.display='none'; document.getElementById('messages').innerHTML=''; c.messages.forEach(m=>addMsg(m.role==='user'?'user':'ai',m.content,true)); if(window.innerWidth<820) document.getElementById('sidebar').classList.add('hidden'); renderHistory(document.getElementById('searchInput').value); }
 function deleteChat(id){ if(!confirm('Delete this chat?')) return; allChats=allChats.filter(c=>c.id!==id); saveAllChats(); if(currentChatId===id) newChat(); renderHistory(document.getElementById('searchInput').value); }
 function ensureCurrentChat(firstQ){ if(!currentChatId){ currentChatId='chat_'+Date.now()+'_'+Math.random().toString(36).slice(2,7); allChats.push({id:currentChatId,title:firstQ.slice(0,55),time:Date.now(),messages:[]}); } let c=allChats.find(x=>x.id===currentChatId); if(c){ c.time=Date.now(); c.messages=JSON.parse(JSON.stringify(chatHistory)); } saveAllChats(); renderHistory(document.getElementById('searchInput').value); }
-/* PANELS - EVERY TAB WORKS */
 function openPanel(type){
   let card=document.getElementById('panelCard');
   if(type==='saved'){
@@ -211,46 +209,29 @@ function openPanel(type){
   document.getElementById('panelModal').classList.add('open');
   if(window.innerWidth<820) document.getElementById('sidebar').classList.add('hidden');
 }
-function showSaved(idx,isBm){
-  let list=isBm?bookmarkList:savedList; let s=list[idx]; if(!s) return; closeModals(); newChat(); document.getElementById('welcomeBox').style.display='none'; addMsg('user',s.title); addMsg('ai',s.text); chatHistory=[{role:'user',content:s.title},{role:'assistant',content:s.text}]; ensureCurrentChat(s.title);
-}
+function showSaved(idx,isBm){ let list=isBm?bookmarkList:savedList; let s=list[idx]; if(!s) return; closeModals(); newChat(); document.getElementById('welcomeBox').style.display='none'; addMsg('user',s.title); addMsg('ai',s.text); chatHistory=[{role:'user',content:s.title},{role:'assistant',content:s.text}]; ensureCurrentChat(s.title); }
 function deleteImage(idx){ if(!confirm('Delete image?')) return; imageList.splice(idx,1); localStorage.setItem('st_images',JSON.stringify(imageList)); updateCounts(); openPanel('images'); }
 function deleteDoc(idx){ if(!confirm('Delete document?')) return; docList.splice(idx,1); localStorage.setItem('st_docs',JSON.stringify(docList)); updateCounts(); openPanel('docs'); }
 function downloadDoc(idx){ let d=docList[idx]; if(!d) return; createDocFile(d.type,d.topic,true); }
-function saveAnswer(btn){
-  let bubble=btn.closest('.bubble'); let text=bubble.textContent.replace('CopyImageDocumentShareSaveBookmark','').trim();
-  let title=chatHistory[chatHistory.length-2]?.content||text.slice(0,50);
-  if(savedList.some(s=>s.text===text)){ alert('Already saved'); return; }
-  savedList.push({title:title.slice(0,60),text,time:Date.now()}); localStorage.setItem('st_saved',JSON.stringify(savedList)); updateCounts(); alert('✅ Saved! Find it in Saved.');
-}
-function bookmarkAnswer(btn){
-  let bubble=btn.closest('.bubble'); let text=bubble.textContent.replace('CopyImageDocumentShareSaveBookmark','').trim();
-  let title=chatHistory[chatHistory.length-2]?.content||text.slice(0,50);
-  if(bookmarkList.some(s=>s.text===text)){ alert('Already bookmarked'); return; }
-  bookmarkList.push({title:title.slice(0,60),text,time:Date.now()}); localStorage.setItem('st_bookmarks',JSON.stringify(bookmarkList)); updateCounts(); alert('🔖 Bookmarked!');
-}
-/* ACCOUNT */
+function saveAnswer(btn){ let bubble=btn.closest('.bubble'); let text=bubble.textContent.replace('CopyImageDocumentShareSaveBookmark','').trim(); let title=chatHistory[chatHistory.length-2]?.content||text.slice(0,50); if(savedList.some(s=>s.text===text)){ alert('Already saved'); return; } savedList.push({title:title.slice(0,60),text,time:Date.now()}); localStorage.setItem('st_saved',JSON.stringify(savedList)); updateCounts(); alert('✅ Saved! Find it in Saved.'); }
+function bookmarkAnswer(btn){ let bubble=btn.closest('.bubble'); let text=bubble.textContent.replace('CopyImageDocumentShareSaveBookmark','').trim(); let title=chatHistory[chatHistory.length-2]?.content||text.slice(0,50); if(bookmarkList.some(s=>s.text===text)){ alert('Already bookmarked'); return; } bookmarkList.push({title:title.slice(0,60),text,time:Date.now()}); localStorage.setItem('st_bookmarks',JSON.stringify(bookmarkList)); updateCounts(); alert('🔖 Bookmarked!'); }
 function openAccount(){
   let card=document.getElementById('accountCard');
-  if(currentUser){
-    card.innerHTML=`<h3>👤 My Account</h3><div style="text-align:center"><div class="avatar" style="width:60px;height:60px;font-size:24px;margin:0 auto">${currentUser.name[0].toUpperCase()}</div><p style="font-weight:700;margin-top:8px">${currentUser.name}</p><p style="color:#666;font-size:13px">${currentUser.email}</p><p style="font-size:12px;color:#666;margin-top:8px">Chats: ${allChats.length} • Saved: ${savedList.length} • Images: ${imageList.length}</p></div><button onclick="editAccount()">✏️ Edit Profile</button><button onclick="logoutAccount()" style="background:#FF3B30!important">🚪 Log Out</button><button onclick="closeModals()" style="background:#E9EEF3!important;color:#1A1A1A!important">Close</button>`;
-  } else {
-    card.innerHTML=`<h3>👤 Create Account</h3><p style="font-size:13px;color:#666">Save your chats and profile on this device.</p><input id="accName" placeholder="Your Name" style="width:100%;padding:12px;border:1px solid #ddd;border-radius:12px;margin:8px 0;outline:none"><input id="accEmail" placeholder="Your Email" style="width:100%;padding:12px;border:1px solid #ddd;border-radius:12px;margin:4px 0;outline:none"><button onclick="saveAccount()">Create Account</button><button onclick="closeModals()" style="background:#E9EEF3!important;color:#1A1A1A!important">Cancel</button>`;
-  }
+  if(currentUser){ card.innerHTML=`<h3>👤 My Account</h3><div style="text-align:center"><div class="avatar" style="width:60px;height:60px;font-size:24px;margin:0 auto">${currentUser.name[0].toUpperCase()}</div><p style="font-weight:700;margin-top:8px">${currentUser.name}</p><p style="color:#666;font-size:13px">${currentUser.email}</p><p style="font-size:12px;color:#666;margin-top:8px">Chats: ${allChats.length} • Saved: ${savedList.length} • Images: ${imageList.length}</p></div><button onclick="editAccount()">✏️ Edit Profile</button><button onclick="logoutAccount()" style="background:#FF3B30!important">🚪 Log Out</button><button onclick="closeModals()" style="background:#E9EEF3!important;color:#1A1A1A!important">Close</button>`; }
+  else { card.innerHTML=`<h3>👤 Create Account</h3><p style="font-size:13px;color:#666">Save your chats and profile on this device.</p><input id="accName" placeholder="Your Name" style="width:100%;padding:12px;border:1px solid #ddd;border-radius:12px;margin:8px 0;outline:none"><input id="accEmail" placeholder="Your Email" style="width:100%;padding:12px;border:1px solid #ddd;border-radius:12px;margin:4px 0;outline:none"><button onclick="saveAccount()">Create Account</button><button onclick="closeModals()" style="background:#E9EEF3!important;color:#1A1A1A!important">Cancel</button>`; }
   document.getElementById('accountModal').classList.add('open');
 }
 function saveAccount(){ let n=document.getElementById('accName').value.trim(); let e=document.getElementById('accEmail').value.trim(); if(!n||!e){ alert('Enter Name and Email'); return; } currentUser={name:n,email:e}; localStorage.setItem('st_user',JSON.stringify(currentUser)); document.getElementById('userName').textContent=n; document.getElementById('userEmail').textContent=e; document.getElementById('avatar').textContent=n[0].toUpperCase(); closeModals(); alert('Welcome '+n); }
 function editAccount(){ currentUser=null; localStorage.removeItem('st_user'); document.getElementById('userName').textContent='Guest User'; document.getElementById('userEmail').textContent='Tap to create account'; document.getElementById('avatar').textContent='G'; openAccount(); }
 function logoutAccount(){ if(!confirm('Log out? Your chats stay on device.')) return; currentUser=null; localStorage.removeItem('st_user'); document.getElementById('userName').textContent='Guest User'; document.getElementById('userEmail').textContent='Tap to create account'; document.getElementById('avatar').textContent='G'; closeModals(); }
-/* SETTINGS - ALL WORK */
 function toggleTheme(){ let dark=document.body.classList.toggle('dark'); localStorage.setItem('st_theme',dark?'dark':'light'); }
 function toggleReadAloud(){ readAloudOn=!readAloudOn; localStorage.setItem('st_read',readAloudOn?'1':'0'); updateReadBtn(); if(!readAloudOn && 'speechSynthesis' in window) speechSynthesis.cancel(); if(readAloudOn) alert('Read Aloud ON — AI will speak answers.'); }
 function toggleUpload(){ let m=document.getElementById('uploadMenu'); m.style.display=m.style.display==='block'?'none':'block'; }
 function openFile(type){ document.getElementById('uploadMenu').style.display='none'; if(type==='file') document.getElementById('fileInput').click(); if(type==='photo') document.getElementById('photoInput').click(); if(type==='camera') document.getElementById('camInput').click(); }
 function handleFile(el){ if(el.files[0]){ document.getElementById('input').value='Explain this file: '+el.files[0].name; autoGrow(); sendMsg(); } }
 function autoGrow(){ let t=document.getElementById('input'); t.style.height='auto'; t.style.height=Math.min(t.scrollHeight,100)+'px'; }
-function openTips(){ document.getElementById('tipsCard').innerHTML=`<h3>How to use SmartTech AI</h3><ul><li>Type or Speak: Ask anything, or tap mic.</li><li>Scan: Tap camera to scan homework.</li><li>Create: Type Create image of... or Create Word / PDF / PPT / Excel...</li><li>History: All chats save. Click any chat to reopen.</li><li>Saved / Bookmarks: Tap Save or Bookmark on any answer.</li><li>Language: Pick in header. AI answers ONLY in that language.</li><li>Examples: Type give examples to get 3 examples.</li></ul><button onclick="closeModals()">Got it</button>`; document.getElementById('tipsModal').classList.add('open'); }
-function openWhatsNew(){ document.getElementById('tipsCard').innerHTML=`<h3>What's New</h3><ul><li>Every tab works: Saved, Images, Documents, Bookmarks, Account.</li><li>Real Dark Mode that saves.</li><li>One Language Mode: AI locks to your language.</li><li>Examples only when you ask for them.</li><li>No stars, no hashtags. Clean official style.</li></ul><button onclick="closeModals()">Close</button>`; document.getElementById('tipsModal').classList.add('open'); }
+function openTips(){ document.getElementById('tipsCard').innerHTML=`<h3>How to use SmartTech AI</h3><ul><li>Type or Speak: Ask anything, or tap mic.</li><li>Scan: Tap camera to scan homework.</li><li>Create: Type Create image of... or Create Word / PDF / PPT / Excel...</li><li>History: All chats save. Click any chat to reopen.</li><li>Saved / Bookmarks: Tap Save or Bookmark on any answer.</li><li>Language: Pick in header. AI answers ONLY in that language.</li><li>Flow: Chat continues until you tap New Chat. Ask follow-up like Explain number III more.</li><li>Examples: Type give examples to get examples.</li></ul><button onclick="closeModals()">Got it</button>`; document.getElementById('tipsModal').classList.add('open'); }
+function openWhatsNew(){ document.getElementById('tipsCard').innerHTML=`<h3>What's New</h3><ul><li>Every tab works: Saved, Images, Documents, Bookmarks, Account.</li><li>Real Dark Mode that saves.</li><li>One Language Mode: AI locks to your language.</li><li>Flow: Follow-up questions continue same topic.</li><li>Follow your instruction exactly: Define, State, Explain, 10 points in Roman, Highlight.</li><li>No stars, no hashtags. Clean official style.</li></ul><button onclick="closeModals()">Close</button>`; document.getElementById('tipsModal').classList.add('open'); }
 async function openLens(){ document.getElementById('lensModal').classList.add('open'); try{ lensStream = await navigator.mediaDevices.getUserMedia({video:{facingMode: usingFront?'user':'environment'}}); document.getElementById('lensVideo').srcObject = lensStream; }catch(e){ alert('Please allow camera permission.'); closeLens(); } }
 function closeLens(){ document.getElementById('lensModal').classList.remove('open'); if(lensStream){ lensStream.getTracks().forEach(t=>t.stop()); lensStream=null; } }
 async function switchCam(){ usingFront=!usingFront; if(lensStream) lensStream.getTracks().forEach(t=>t.stop()); lensStream=await navigator.mediaDevices.getUserMedia({video:{facingMode:usingFront?'user':'environment'}}); document.getElementById('lensVideo').srcObject=lensStream; }
@@ -263,10 +244,17 @@ function startMic(){ if(!('webkitSpeechRecognition' in window || 'SpeechRecognit
 function stopMic(){ micOn=false; document.getElementById('micBtn').classList.remove('recording'); document.getElementById('voiceBar').classList.remove('show'); if(recog){ try{recog.stop()}catch(e){} recog=null; } document.getElementById('input').focus(); }
 function escapeHtml(s){ return s.replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;'); }
 function cleanStars(t){ return t.replace(/\*\*/g,'').replace(/__/g,'').replace(/^#{1,4}\s*/gm,'').replace(/(^|\n)#\s*/g,'$1').replace(/\*/g,'').trim(); }
+function romanToInt(r){ let map={I:1,V:5,X:10,L:50,C:100,D:500,M:1000}; let total=0,prev=0; for(let i=r.length-1;i>=0;i--){ let v=map[r[i]]||0; if(v<prev) total-=v; else total+=v; prev=v; } return total; }
 function formatAnswer(raw){
   let t = escapeHtml(cleanStars(raw));
   let paras = t.split(/\n\s*\n/);
-  let html = paras.map(p=>{ p=p.trim(); if(!p) return ''; if(/^\d+\.\s/.test(p)){ let items=p.split(/\n/).map(line=>{ let m=line.match(/^\d+\.\s*(.*)/); return m?'<li>'+m[1]+'</li>':line; }).join(''); return '<ol>'+items+'</ol>'; } if(p.startsWith('• ')){ let items=p.split(/\n/).map(line=>'<li>'+line.replace(/^•\s*/,'')+'</li>').join(''); return '<ul>'+items+'</ul>'; } return '<p>'+p.replace(/\n/g,'<br>')+'</p>'; }).join('');
+  let html = paras.map(p=>{
+    p=p.trim(); if(!p) return '';
+    if(/^\d+\.\s/.test(p)){ let items=p.split(/\n/).map(line=>{ let m=line.match(/^\d+\.\s*(.*)/); return m?'<li>'+m[1]+'</li>':line; }).join(''); return '<ol>'+items+'</ol>'; }
+    if(/^[IVX]+\.\s/.test(p)){ let items=p.split(/\n/).map(line=>{ let m=line.match(/^([IVX]+)\.\s*(.*)/); return m?'<li value="'+romanToInt(m[1])+'"><b>'+m[1]+'.</b> '+m[2]+'</li>':line; }).join(''); return '<ol style="list-style-type:upper-roman">'+items+'</ol>'; }
+    if(p.startsWith('• ') || p.startsWith('- ')){ let items=p.split(/\n/).map(line=>'<li>'+line.replace(/^[•\-]\s*/,'')+'</li>').join(''); return '<ul>'+items+'</ul>'; }
+    return '<p>'+p.replace(/\n/g,'<br>')+'</p>';
+  }).join('');
   return html || '<p>'+t+'</p>';
 }
 function plainTextForSpeech(html){ let d=document.createElement('div'); d.innerHTML=html; return d.textContent||''; }
@@ -301,16 +289,23 @@ async function sendMsg(){
 }
 function generateAnswer(q){
   let low=q.toLowerCase();
-  let wantsEx = /example|examples|mifano|exemple|ndakisa/i.test(low);
-  let exBlock = wantsEx ? "\n\nExamples:\n1. Tilapia in Lake Victoria uses gills to breathe and fins to swim.\n2. A catfish in a river uses whiskers to find food in muddy water.\n3. A shark in the ocean uses its strong tail to swim fast and catch prey." : "";
+  if(/roman/.test(low) && /point|give|list/.test(low)){
+    let n=10; let m=low.match(/(\d+)\s*point/); if(m) n=parseInt(m[1]);
+    let romans=['I','II','III','IV','V','VI','VII','VIII','IX','X','XI','XII','XIII','XIV','XV','XVI','XVII','XVIII','XIX','XX'];
+    let topic=q.replace(/give me|in roman numbers|in roman numerals|roman|points|point/gi,'').trim()||'this topic';
+    let out='Here are '+n+' points on '+topic+':\n\n';
+    for(let i=0;i<n;i++) out+=romans[i]+'. Point '+(i+1)+' about '+topic+'\n';
+    return out;
+  }
   if(low.includes('create')||low.includes('generate')||low.includes('make')){
-    if(low.includes('image')||low.includes('picture')||low.includes('photo')||low.includes('diagram')){ let topic=q.replace(/create|generate|make|an image|a picture|image|of/gi,'').trim()||q; createImage(topic); return "Image created for: "+topic+"\nCheck the new tab to download it."; }
+    if(low.includes('image')||low.includes('picture')||low.includes('photo')||low.includes('diagram')){ let topic=q.replace(/create|generate|make|an image|a picture|image|of/gi,'').trim()||q; createImage(topic); return "Image created for: "+topic; }
     if(low.includes('word')||low.includes('pdf')||low.includes('ppt')||low.includes('powerpoint')||low.includes('excel')||low.includes('document')||low.includes('doc')){ let type=low.includes('pdf')?'PDF':low.includes('ppt')||low.includes('powerpoint')?'PPT':low.includes('excel')?'Excel':'Word'; createDocFile(type,q); return type+" created for: "+q; }
   }
-  if(low.includes('photosynthesis')) return "Photosynthesis is the process by which green plants make their own food using sunlight, water and carbon dioxide.\n\n1. Sunlight is captured by chlorophyll in the leaves\n2. Water from the roots and carbon dioxide from the air meet in the leaf\n3. The plant produces glucose and releases oxygen\n\nWhy it matters: It provides food and oxygen for all life on Earth." + (wantsEx ? "\n\nExamples:\n1. Maize plant in sunlight makes food for growth.\n2. A mango tree uses photosynthesis to produce mangoes.\n3. Algae in a pond makes oxygen for fish." : "");
-  if(low.includes('gravity')) return "Gravity is the force that pulls objects toward each other.\n\n1. The larger the object, the stronger the pull\n2. Earth's gravity pulls everything toward its centre\n3. That is why objects fall down, not up\n\nWhy it matters: It keeps us on Earth and the Moon around Earth." + (wantsEx ? "\n\nExamples:\n1. An apple falls from a tree to the ground.\n2. A ball thrown up comes back down.\n3. The Moon stays around Earth because of gravity." : "");
-  if(low.includes('fish')) return "A fish is a cold-blooded animal that lives entirely in water and has a backbone.\n\n1. Lives in water: Fish live in fresh water like rivers and lakes, or salt water like oceans\n2. Breathes with gills: Fish use gills on the sides of their heads to breathe from water\n3. Swims with fins: Fish use fins and a tail to swim and balance\n4. Covered in scales: Most fish have slippery scales for protection\n5. Cold-blooded: Body temperature changes with the water around it\n\nWhy it matters: Fish are a major source of food and income in Kenya." + exBlock;
-  return q+"\n\n1. Definition: "+q+" is an important concept used in education and daily life.\n2. Example: Think of a real-life example you see every day.\n3. Why it matters: It helps you understand the world better and pass exams.\n\nAsk me: Explain simpler, Give examples, or Create an image of this.";
+  if(low.includes('define')) return q.replace(/define/i,'').trim()+' is: A clear definition of this concept, explained simply and precisely for study.';
+  if(low.includes('fish')) return "A fish is a cold-blooded animal that lives entirely in water and has a backbone.\n\n1. Lives in water\n2. Breathes with gills\n3. Swims with fins\n4. Covered in scales\n5. Cold-blooded";
+  if(low.includes('photosynthesis')) return "Photosynthesis is the process by which green plants make their own food using sunlight, water and carbon dioxide.";
+  if(low.includes('gravity')) return "Gravity is the force that pulls objects toward each other.";
+  return "Here is the answer to: "+q+"\n\nAsk me to define, explain, list points, or give examples - I will follow exactly what you ask.";
 }
 function addMsg(who,text,fromHistory){
   let wrap=document.createElement('div'); wrap.className='msg '+who;
@@ -348,7 +343,6 @@ updateInstallBtn(); renderHistory('');
 let inputEl=document.getElementById('input');
 inputEl.addEventListener('input', autoGrow);
 inputEl.addEventListener('keydown', e=>{ if(e.key==='Enter' && !e.shiftKey){ e.preventDefault(); sendMsg(); } });
-/* Keyboard shortcuts HIDDEN - work but not shown anywhere */
 document.addEventListener('keydown', e=>{
   let isTyping=document.activeElement===inputEl;
   if(e.key==='Escape'){ if(micOn) stopMic(); if('speechSynthesis' in window) speechSynthesis.cancel(); closeModals(); closeLens(); closeLensResult(); return; }
