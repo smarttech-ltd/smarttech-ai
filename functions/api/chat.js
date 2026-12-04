@@ -1,4 +1,4 @@
-// functions/api/chat.js - FIXED v10.1
+// functions/api/chat.js - FIXED v10.2 - Auto Model Fallback
 export async function onRequestPost(context) {
   try {
     const body = await context.request.json().catch(()=>({}));
@@ -13,31 +13,44 @@ export async function onRequestPost(context) {
 
     const systemPrompt = `You are SmartTech AI, friendly assistant for students in Kenya. Explain simply, with examples. Use simple English unless user asks Swahili/French/Lingala. For homework, explain step-by-step.`;
 
-    // Try 1.5-flash first - most stable free model
-    const url = `https://generativelanguage.googleapis.com/v1beta/models/gemini-1.5-flash:generateContent?key=${apiKey}`;
+    // Try models in order - first one that works wins
+    const models = [
+      "gemini-2.5-flash",
+      "gemini-2.0-flash",
+      "gemini-2.5-flash-lite",
+      "gemini-2.0-flash-lite"
+    ];
 
-    const res = await fetch(url, {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({
-        contents: [{ role: "user", parts: [{ text: systemPrompt + "\n\nUser: " + lastMsg }] }],
-        generationConfig: { temperature: 0.7, maxOutputTokens: 1000 }
-      })
-    });
+    let lastError = "";
 
-    const data = await res.json();
-
-    // If Gemini error, show it - so we know what to fix
-    if (data.error) {
-      return Response.json({ reply: "⚠️ Gemini Error: " + data.error.message + " (Code: " + data.error.code + ")" });
+    for (const model of models) {
+      const url = `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${apiKey}`;
+      try {
+        const res = await fetch(url, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            contents: [{ role: "user", parts: [{ text: systemPrompt + "\n\nUser: " + lastMsg }] }],
+            generationConfig: { temperature: 0.7, maxOutputTokens: 1200 }
+          })
+        });
+        const data = await res.json();
+        if (data.error) {
+          lastError = model + ": " + data.error.message;
+          continue; // Try next model
+        }
+        let reply = data.candidates?.[0]?.content?.parts?.[0]?.text;
+        if (reply) {
+          return Response.json({ reply }, { headers: { "Access-Control-Allow-Origin": "*" } });
+        }
+        lastError = model + ": empty reply";
+      } catch (e) {
+        lastError = model + ": " + e.message;
+        continue;
+      }
     }
 
-    let reply = data.candidates?.[0]?.content?.parts?.[0]?.text;
-    if (!reply) {
-      return Response.json({ reply: "⚠️ Gemini returned empty. Raw: " + JSON.stringify(data).slice(0, 300) });
-    }
-
-    return Response.json({ reply }, { headers: { "Access-Control-Allow-Origin": "*" } });
+    return Response.json({ reply: "⚠️ All models failed. Last error: " + lastError });
 
   } catch (e) {
     return Response.json({ reply: "⚠️ Backend Error: " + e.message });
