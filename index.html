@@ -2,148 +2,136 @@
 <html lang="en">
 <head>
 <meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
 <title>SmartTech AI</title>
 <link rel="icon" type="image/png" href="favicon.png">
 <link rel="manifest" href="manifest.json">
 <meta name="theme-color" content="#0A2540">
 <style>
+/* === NO EXTEND - GLOBAL RESET === */
 :root{--primary:#0A2540;--blue:#0066FF;--cyan:#00C2FF;--white:#FFF;--light:#F4F7FB;--grey:#E9EEF3;--text:#0A2540;--muted:#6B7A90;--red:#FF3B30}
-*{box-sizing:border-box;margin:0;padding:0;font-family:'Segoe UI',system-ui,sans-serif}
-html,body{height:100%;height:100dvh}
-body{background:var(--white);color:var(--text);display:flex;height:100vh;height:100dvh;height:100svh;overflow:hidden}
-/* SIDEBAR - Responsive */
-#sidebar{width:min(280px,85vw);background:var(--primary);color:white;display:flex;flex-direction:column;transition:.3s;flex-shrink:0;z-index:40}
+*{box-sizing:border-box;margin:0;padding:0;font-family:'Segoe UI',system-ui,sans-serif;max-width:100%}
+html,body{width:100%;height:100%;height:100dvh;overflow:hidden;overscroll-behavior:none}
+body{background:var(--white);color:var(--text);display:flex;height:100vh;height:100dvh;overflow:hidden;position:fixed;inset:0}
+/* SIDEBAR */
+#sidebar{width:min(280px,85vw);min-width:0;background:var(--primary);color:white;display:flex;flex-direction:column;transition:margin .3s;flex-shrink:0;z-index:40;height:100dvh;overflow:hidden}
 #sidebar.hidden{margin-left:calc(min(280px,85vw) * -1)}
-.side-top{padding:14px;display:flex;justify-content:space-between;align-items:center;gap:8px}
-.logo{display:flex;gap:8px;align-items:center;font-weight:800;font-size:clamp(15px,4vw,18px);white-space:nowrap}
-.logo img{width:32px;height:32px;border-radius:8px;background:white;object-fit:contain;flex-shrink:0}
-.btn-new{background:var(--blue);color:white;border:0;padding:11px;border-radius:12px;cursor:pointer;font-weight:700;margin:0 14px;font-size:14px}
-.search{margin:12px 14px;background:#132E4D;border:0;color:white;padding:10px 12px;border-radius:10px;outline:none;width:calc(100% - 28px);font-size:14px}
+.side-top{padding:12px;display:flex;justify-content:space-between;align-items:center;gap:8px;flex-shrink:0}
+.logo{display:flex;gap:8px;align-items:center;font-weight:800;font-size:16px;white-space:nowrap;overflow:hidden}
+.logo img{width:30px;height:30px;border-radius:8px;background:white;object-fit:contain;flex-shrink:0}
+.btn-new{background:var(--blue);color:white;border:0;padding:11px;border-radius:12px;cursor:pointer;font-weight:700;margin:0 12px;font-size:14px;flex-shrink:0}
+.search{margin:10px 12px;background:#132E4D;border:0;color:white;padding:10px 12px;border-radius:10px;outline:none;width:calc(100% - 24px);font-size:14px;flex-shrink:0}
 .search::placeholder{color:#9AA9C2}
-.menu{padding:6px 10px;overflow-y:auto;flex:1}
-.menu h4{font-size:11px;letter-spacing:1px;color:#8AA0BE;margin:14px 8px 6px;text-transform:uppercase}
-.menu button{width:100%;text-align:left;background:transparent;border:0;color:#E6EEF8;padding:10px 10px;border-radius:10px;cursor:pointer;display:flex;gap:10px;align-items:center;font-size:14px}
+.menu{padding:6px 10px;overflow-y:auto;overflow-x:hidden;flex:1;min-height:0}
+.menu h4{font-size:11px;letter-spacing:1px;color:#8AA0BE;margin:12px 8px 6px;text-transform:uppercase}
+.menu button{width:100%;text-align:left;background:transparent;border:0;color:#E6EEF8;padding:10px;border-radius:10px;cursor:pointer;display:flex;gap:8px;align-items:center;font-size:14px;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
 .menu button:hover{background:#1A3A5E}
 .badge{background:var(--cyan);color:var(--primary);font-size:11px;padding:2px 7px;border-radius:20px;font-weight:800;margin-left:auto;flex-shrink:0}
-.side-bottom{padding:12px;border-top:1px solid #1E3A5F;padding-bottom:calc(12px + env(safe-area-inset-bottom))}
-.user-box{display:flex;gap:10px;align-items:center;background:#132E4D;padding:10px;border-radius:12px;cursor:pointer;min-width:0}
-.avatar{width:36px;height:36px;border-radius:50%;background:var(--cyan);color:var(--primary);display:grid;place-items:center;font-weight:900;flex-shrink:0}
-/* MAIN - Auto Size */
-#main{flex:1;display:flex;flex-direction:column;background:var(--white);min-width:0;position:relative;width:100%}
-header{height:auto;min-height:58px;display:flex;align-items:center;gap:6px;padding:8px 10px;border-bottom:1px solid var(--grey);flex-wrap:wrap}
-header b{font-size:clamp(15px,4vw,17px);white-space:nowrap}
-.icon-btn{width:38px;height:38px;min-width:38px;border-radius:10px;border:1px solid var(--grey);background:white;cursor:pointer;font-size:18px;flex-shrink:0}
-.spacer{flex:1;min-width:4px}
-#installBtn{background:var(--primary);color:white;border:0;padding:6px 10px;border-radius:20px;font-weight:700;cursor:pointer;display:flex;gap:4px;align-items:center;font-size:12px;white-space:nowrap;flex-shrink:0}
-select{border:1px solid var(--grey);background:white;padding:8px 6px;border-radius:20px;cursor:pointer;font-size:12px;max-width:110px;flex-shrink:0}
-#chat{flex:1;overflow-y:auto;padding:16px 10px 10px;overscroll-behavior:contain}
-.center{max-width:min(760px,100%);margin:0 auto;width:100%;padding:0 4px}
-.welcome{text-align:center;padding:clamp(12px,4vh,28px) 8px 8px}
-.welcome img{width:clamp(54px,14vw,72px);height:clamp(54px,14vw,72px);border-radius:18px;object-fit:contain;border:2px solid var(--grey)}
-.welcome h1{font-size:clamp(22px,7vw,30px);line-height:1.2;margin:12px 0 6px}
+.side-bottom{padding:10px;border-top:1px solid #1E3A5F;flex-shrink:0;padding-bottom:calc(10px + env(safe-area-inset-bottom))}
+.user-box{display:flex;gap:8px;align-items:center;background:#132E4D;padding:8px;border-radius:12px;cursor:pointer;min-width:0;overflow:hidden}
+.avatar{width:34px;height:34px;border-radius:50%;background:var(--cyan);color:var(--primary);display:grid;place-items:center;font-weight:900;flex-shrink:0}
+/* MAIN - FIT, NO EXTEND */
+#main{flex:1;display:flex;flex-direction:column;background:var(--white);min-width:0;width:0;position:relative;height:100dvh;overflow:hidden}
+header{height:56px;min-height:56px;max-height:56px;display:flex;align-items:center;gap:6px;padding:0 8px;border-bottom:1px solid var(--grey);flex-shrink:0;overflow:hidden;white-space:nowrap}
+header b{font-size:15px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;flex-shrink:1;min-width:0}
+.icon-btn{width:36px;height:36px;min-width:36px;border-radius:10px;border:1px solid var(--grey);background:white;cursor:pointer;font-size:17px;flex-shrink:0;display:grid;place-items:center}
+.spacer{flex:1;min-width:2px}
+#installBtn{background:var(--primary);color:white;border:0;padding:6px 9px;border-radius:20px;font-weight:700;cursor:pointer;display:flex;gap:4px;align-items:center;font-size:11px;white-space:nowrap;flex-shrink:0}
+#installBtn.hidden-install{display:none!important}
+select{border:1px solid var(--grey);background:white;padding:7px 4px;border-radius:20px;cursor:pointer;font-size:11px;max-width:96px;flex-shrink:0}
+#chat{flex:1;overflow-y:auto;overflow-x:hidden;padding:12px 8px 8px;min-height:0;width:100%}
+.center{max-width:760px;margin:0 auto;width:100%;min-width:0}
+.welcome{text-align:center;padding:14px 6px 6px;width:100%;min-width:0}
+.welcome img{width:60px;height:60px;border-radius:16px;object-fit:contain;border:2px solid var(--grey)}
+.welcome h1{font-size:clamp(20px,6vw,28px);line-height:1.2;margin:10px 0 6px;word-break:break-word}
 .welcome h1 span{color:var(--blue)}
-.tips-box{background:var(--light);border:1px solid var(--grey);border-radius:16px;padding:14px;text-align:center;margin:14px auto;max-width:min(620px,100%)}
-.tips-btns{display:flex;gap:8px;flex-wrap:wrap;justify-content:center}
-.tips-btns button{border:0;padding:11px 16px;border-radius:20px;cursor:pointer;font-weight:700;font-size:clamp(13px,3.5vw,14px);flex:1;min-width:140px;max-width:220px}
+.tips-box{background:var(--light);border:1px solid var(--grey);border-radius:16px;padding:12px;text-align:center;margin:12px auto;max-width:600px;width:100%}
+.tips-btns{display:flex;gap:8px;flex-wrap:wrap;justify-content:center;width:100%}
+.tips-btns button{border:0;padding:11px 12px;border-radius:20px;cursor:pointer;font-weight:700;font-size:13px;flex:1;min-width:130px;max-width:200px;white-space:nowrap}
 .btn-tips{background:var(--primary);color:white}
 .btn-newfeat{background:var(--cyan);color:var(--primary)}
-/* Messages - Fit Screen */
-.msg{max-width:100%;margin:12px auto;display:flex;gap:8px;position:relative}
-.msg .ava{width:32px;height:32px;min-width:32px;border-radius:50%;flex-shrink:0;display:grid;place-items:center;font-weight:800;font-size:12px}
+/* MESSAGES - NEVER EXTEND */
+.msg{max-width:100%;margin:10px auto;display:flex;gap:6px;width:100%;min-width:0}
+.msg .ava{width:30px;height:30px;min-width:30px;border-radius:50%;flex-shrink:0;display:grid;place-items:center;font-weight:800;font-size:11px}
 .msg.user{flex-direction:row-reverse}
 .msg.user .bubble{background:var(--primary);color:white}
-.bubble{background:var(--light);padding:12px 14px;border-radius:18px;line-height:1.6;white-space:pre-wrap;max-width:88%;font-size:clamp(14px,3.8vw,15px);position:relative;word-break:break-word;overflow-wrap:anywhere}
+.msg-content{flex:1;min-width:0;display:flex;flex-direction:column;overflow:hidden}
+.msg.user .msg-content{align-items:flex-end}
+.bubble{background:var(--light);padding:11px 12px;border-radius:16px;line-height:1.55;white-space:pre-wrap;max-width:100%;width:fit-content;font-size:14px;word-break:break-word;overflow-wrap:anywhere;overflow:hidden}
+.msg.ai .bubble{max-width:100%}
 .msg.user .ava{background:var(--primary);color:white}
 .msg.ai .ava{background:var(--cyan);color:var(--primary)}
-.msg-top{display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:6px;flex-wrap:wrap}
-.msg-top b{font-size:13px}
-.newchat-mini{border:1px solid var(--grey);background:white;border-radius:20px;padding:4px 10px;cursor:pointer;font-size:12px;display:flex;gap:4px;align-items:center;white-space:nowrap}
+.msg-top{display:flex;justify-content:space-between;align-items:center;gap:6px;margin-bottom:5px;width:100%;min-width:0}
+.msg-top b{font-size:12px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.newchat-mini{border:1px solid var(--grey);background:white;border-radius:20px;padding:3px 8px;cursor:pointer;font-size:11px;display:flex;gap:3px;align-items:center;white-space:nowrap;flex-shrink:0}
 .newchat-mini:hover{background:var(--primary);color:white}
-.actions{display:flex;flex-wrap:wrap;gap:6px;margin-top:10px}
-.actions button{border:1px solid var(--grey);background:white;padding:6px 11px;border-radius:20px;cursor:pointer;font-size:12px}
-/* Composer - Always Visible, Auto Size */
-#composer{padding:10px 10px calc(10px + env(safe-area-inset-bottom));background:white;border-top:1px solid var(--grey);position:relative}
-.composer-inner{max-width:min(780px,100%);margin:0 auto}
-.input-row{display:flex;gap:5px;align-items:flex-end;background:var(--light);border:1px solid var(--grey);border-radius:26px;padding:5px}
-.input-row textarea{flex:1;border:0;background:transparent;outline:none;font-size:clamp(14px,4vw,15px);padding:10px 4px;min-width:0;resize:none;max-height:120px;overflow-y:auto;line-height:1.4}
-.mini-btn{width:38px;height:38px;min-width:38px;border-radius:50%;border:1px solid var(--grey);background:white;cursor:pointer;flex-shrink:0;display:grid;place-items:center}
+.actions{display:flex;flex-wrap:wrap;gap:5px;margin-top:8px;max-width:100%}
+.actions button{border:1px solid var(--grey);background:white;padding:5px 9px;border-radius:20px;cursor:pointer;font-size:11px;white-space:nowrap}
+/* COMPOSER - FIT */
+#composer{padding:8px 8px calc(8px + env(safe-area-inset-bottom));background:white;border-top:1px solid var(--grey);position:relative;flex-shrink:0;width:100%;overflow:hidden}
+.composer-inner{max-width:780px;margin:0 auto;width:100%;min-width:0}
+.input-row{display:flex;gap:4px;align-items:flex-end;background:var(--light);border:1px solid var(--grey);border-radius:24px;padding:4px;width:100%;min-width:0}
+.input-row textarea{flex:1;border:0;background:transparent;outline:none;font-size:14px;padding:9px 2px;min-width:0;width:0;resize:none;max-height:100px;overflow-y:auto;line-height:1.4}
+.mini-btn{width:36px;height:36px;min-width:36px;border-radius:50%;border:1px solid var(--grey);background:white;cursor:pointer;flex-shrink:0;display:grid;place-items:center}
 .mini-btn.recording{background:var(--red);color:white;animation:pulse 1s infinite}
 @keyframes pulse{0%{transform:scale(1)}50%{transform:scale(1.12)}100%{transform:scale(1)}}
-.send{width:40px;height:40px;min-width:40px;border-radius:50%;border:0;background:var(--blue);color:white;font-size:18px;cursor:pointer;flex-shrink:0}
+.send{width:38px;height:38px;min-width:38px;border-radius:50%;border:0;background:var(--blue);color:white;font-size:16px;cursor:pointer;flex-shrink:0}
 #fileInput,#camInput,#photoInput{display:none}
-#uploadMenu{display:none;position:absolute;bottom:72px;left:10px;background:white;border:1px solid var(--grey);border-radius:14px;box-shadow:0 10px 30px rgba(0,0,0,.12);overflow:hidden;z-index:30;min-width:180px}
+#uploadMenu{display:none;position:absolute;bottom:66px;left:8px;background:white;border:1px solid var(--grey);border-radius:14px;box-shadow:0 10px 30px rgba(0,0,0,.12);overflow:hidden;z-index:30;min-width:170px;max-width:90vw}
 #uploadMenu button{display:block;width:100%;text-align:left;border:0;background:white;padding:12px 14px;cursor:pointer;font-size:14px}
 #uploadMenu button:hover{background:var(--light)}
-#floatNew{position:absolute;right:10px;top:66px;z-index:15;background:var(--primary);color:white;border:0;width:44px;height:44px;border-radius:50%;font-size:20px;cursor:pointer;box-shadow:0 6px 18px rgba(0,0,0,.25);display:grid;place-items:center}
-#lensModal{display:none;position:fixed;inset:0;background:#000;z-index:100;flex-direction:column}
+#floatNew{position:absolute;right:8px;top:64px;z-index:15;background:var(--primary);color:white;border:0;width:42px;height:42px;border-radius:50%;font-size:19px;cursor:pointer;box-shadow:0 6px 18px rgba(0,0,0,.25);display:grid;place-items:center;flex-shrink:0}
+#lensModal{display:none;position:fixed;inset:0;background:#000;z-index:100;flex-direction:column;width:100%;overflow:hidden}
 #lensModal.open{display:flex}
-#lensVideo{flex:1;width:100%;object-fit:cover}
-.lens-frame{position:absolute;inset:60px 16px auto 16px;height:min(280px,40vh);border:2px solid white;border-radius:20px;pointer-events:none}
-.lens-frame:after{content:"";position:absolute;left:50%;top:50%;width:44px;height:44px;border:2px solid var(--cyan);border-radius:50%;transform:translate(-50%,-50%)}
-.lens-top{display:flex;justify-content:space-between;align-items:center;padding:14px;color:white;padding-top:calc(14px + env(safe-area-inset-top))}
-.lens-top button{background:rgba(255,255,255,.2);color:white;border:0;width:40px;height:40px;border-radius:50%;font-size:18px;cursor:pointer}
-.lens-bottom{padding:16px;padding-bottom:calc(16px + env(safe-area-inset-bottom));display:flex;flex-direction:column;gap:10px;align-items:center;background:linear-gradient(transparent,#000)}
-.lens-modes{display:flex;gap:8px;flex-wrap:wrap;justify-content:center}
-.lens-modes button{border:0;padding:7px 14px;border-radius:20px;background:rgba(255,255,255,.2);color:white;cursor:pointer}
+#lensVideo{flex:1;width:100%;object-fit:cover;min-height:0}
+.lens-frame{position:absolute;inset:60px 14px auto 14px;height:min(260px,38vh);border:2px solid white;border-radius:20px;pointer-events:none}
+.lens-frame:after{content:"";position:absolute;left:50%;top:50%;width:40px;height:40px;border:2px solid var(--cyan);border-radius:50%;transform:translate(-50%,-50%)}
+.lens-top{display:flex;justify-content:space-between;align-items:center;padding:12px;color:white;padding-top:calc(12px + env(safe-area-inset-top))}
+.lens-top button{background:rgba(255,255,255,.2);color:white;border:0;width:38px;height:38px;border-radius:50%;font-size:17px;cursor:pointer}
+.lens-bottom{padding:14px;padding-bottom:calc(14px + env(safe-area-inset-bottom));display:flex;flex-direction:column;gap:10px;align-items:center;background:linear-gradient(transparent,#000);flex-shrink:0}
+.lens-modes{display:flex;gap:6px;flex-wrap:wrap;justify-content:center}
+.lens-modes button{border:0;padding:7px 12px;border-radius:20px;background:rgba(255,255,255,.2);color:white;cursor:pointer;font-size:13px}
 .lens-modes button.active{background:white;color:black;font-weight:700}
-#captureBtn{width:64px;height:64px;border-radius:50%;border:4px solid white;background:white;cursor:pointer;font-size:26px}
-#lensResult{display:none;position:fixed;inset:0;background:white;z-index:110;flex-direction:column;padding:16px;overflow-y:auto}
+#captureBtn{width:60px;height:60px;border-radius:50%;border:4px solid white;background:white;cursor:pointer;font-size:24px}
+#lensResult{display:none;position:fixed;inset:0;background:white;z-index:110;flex-direction:column;padding:14px;overflow-y:auto;overflow-x:hidden}
 #lensResult.open{display:flex}
-#lensResult img{width:100%;max-height:320px;object-fit:contain;border-radius:14px;background:#f4f7fb}
-#voiceBar{display:none;align-items:center;gap:10px;background:#FFE9E9;border:1px solid #FFD0D0;padding:8px 12px;border-radius:20px;margin-bottom:8px;font-size:13px;color:#B00000;flex-wrap:wrap}
+#lensResult img{width:100%;max-height:280px;object-fit:contain;border-radius:14px;background:#f4f7fb}
+#voiceBar{display:none;align-items:center;gap:8px;background:#FFE9E9;border:1px solid #FFD0D0;padding:8px 10px;border-radius:20px;margin-bottom:8px;font-size:12px;color:#B00000;flex-wrap:wrap;width:100%}
 #voiceBar.show{display:flex}
-.wave{display:flex;gap:3px;align-items:end;height:18px}
+.wave{display:flex;gap:3px;align-items:end;height:18px;flex-shrink:0}
 .wave span{width:3px;background:var(--red);border-radius:2px;animation:wave .6s infinite alternate}
 .wave span:nth-child(2){animation-delay:.1s}.wave span:nth-child(3){animation-delay:.2s}.wave span:nth-child(4){animation-delay:.1s}
 @keyframes wave{from{height:6px}to{height:18px}}
-#tipsModal{display:none;position:fixed;inset:0;background:rgba(0,0,0,.5);z-index:120;align-items:center;justify-content:center;padding:12px}
+#tipsModal{display:none;position:fixed;inset:0;background:rgba(0,0,0,.5);z-index:120;align-items:center;justify-content:center;padding:10px}
 #tipsModal.open{display:flex}
-.tips-card{background:white;border-radius:16px;padding:18px;max-width:min(440px,100%);width:100%;max-height:85dvh;overflow-y:auto}
-.tips-card h3{margin-bottom:10px;font-size:clamp(16px,4.5vw,18px)}
-.tips-card li{margin:8px 0;font-size:14px;line-height:1.5}
+.tips-card{background:white;border-radius:16px;padding:16px;max-width:420px;width:100%;max-height:85dvh;overflow-y:auto;overflow-x:hidden}
+.tips-card h3{margin-bottom:8px;font-size:17px;word-break:break-word}
+.tips-card li{margin:8px 0;font-size:14px;line-height:1.5;word-break:break-word}
 .tips-card button{margin-top:12px;width:100%;padding:12px;border:0;background:var(--primary);color:white;border-radius:12px;font-weight:700;cursor:pointer}
 .kbd{background:#eee;border:1px solid #ddd;border-bottom-width:2px;padding:1px 6px;border-radius:6px;font-size:12px;font-family:monospace}
-/* === DEVICE BREAKPOINTS === */
-/* Small phones <=360px */
-@media(max-width:360px){
+/* === DEVICE FIXES === */
+@media(max-width:380px){
   header b{display:none}
-  #installBtn{padding:5px 8px;font-size:11px}
-  select{max-width:92px;font-size:11px}
-  .icon-btn{width:34px;height:34px;min-width:34px;font-size:16px}
-  .bubble{max-width:92%;padding:10px 12px}
-  .tips-btns button{min-width:120px;padding:10px 12px}
-  #floatNew{width:40px;height:40px;font-size:18px}
+  #installBtn{padding:5px 7px;font-size:10px}
+  select{max-width:84px;font-size:10px;padding:6px 2px}
+  .icon-btn{width:32px;height:32px;min-width:32px;font-size:15px}
+  .tips-btns button{min-width:110px;padding:10px 8px;font-size:12px}
+  .bubble{font-size:13px;padding:10px}
 }
-/* Phones <=820px - Sidebar overlays, not push */
 @media(max-width:820px){
-  #sidebar{position:fixed;left:0;top:0;height:100vh;height:100dvh;box-shadow:0 0 30px rgba(0,0,0,.4)}
-  #sidebar.hidden{margin-left:calc(min(280px,85vw) * -1)}
-  #main{width:100%}
+  #sidebar{position:fixed;left:0;top:0;height:100dvh;box-shadow:0 0 30px rgba(0,0,0,.4)}
 }
-/* Tablets 821-1024px */
-@media(min-width:821px) and (max-width:1024px){
-  .center{max-width:680px}
-  .bubble{max-width:85%}
-  #chat{padding:20px 16px 10px}
+@media(min-width:821px){
+  #chat{padding:18px 16px 10px}
+  header{padding:0 14px}
+  select{max-width:120px;font-size:13px}
+  #installBtn{font-size:12px;padding:6px 10px}
 }
-/* Desktops 1025px+ */
-@media(min-width:1025px){
-  .center{max-width:760px}
-  #chat{padding:24px 20px 10px}
-  #composer{padding:14px 20px calc(14px + env(safe-area-inset-bottom))}
-  header{padding:0 16px}
-}
-/* Short screens / Landscape phones */
 @media(max-height:500px){
-  .welcome{padding:8px 8px 4px}
-  .welcome img{width:44px;height:44px}
-  .welcome h1{font-size:20px;margin:6px 0}
-  .tips-box{margin:8px auto;padding:10px}
-}
-/* Very tall screens */
-@media(min-height:900px){
-  .welcome{padding-top:48px}
+  .welcome{padding:6px}
+  .welcome img{width:40px;height:40px}
+  .welcome h1{font-size:18px;margin:4px 0}
+  .tips-box{margin:6px auto;padding:8px}
 }
 </style>
 </head>
@@ -176,8 +164,8 @@ select{border:1px solid var(--grey);background:white;padding:8px 6px;border-radi
   <div class="side-bottom">
     <div class="user-box" onclick="login()">
       <div class="avatar" id="avatar">G</div>
-      <div style="min-width:0;overflow:hidden"><div id="userName" style="font-weight:700;font-size:14px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">Guest User</div><div class="small" id="userEmail">Tap to create account</div></div>
-      <span style="margin-left:auto">›</span>
+      <div style="min-width:0;overflow:hidden;flex:1"><div id="userName" style="font-weight:700;font-size:14px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">Guest User</div><div class="small" id="userEmail" style="white-space:nowrap;overflow:hidden;text-overflow:ellipsis">Tap to create account</div></div>
+      <span style="flex-shrink:0">›</span>
     </div>
   </div>
 </aside>
@@ -212,13 +200,13 @@ select{border:1px solid var(--grey);background:white;padding:8px 6px;border-radi
       <div id="messages"></div>
       <div class="msg ai" id="typingRow" style="display:none">
         <div class="ava">AI</div>
-        <div class="bubble">Thinking...</div>
+        <div class="msg-content"><div class="bubble">Thinking...</div></div>
       </div>
     </div>
   </div>
 
   <div id="composer">
-    <div id="voiceBar"><div class="wave"><span></span><span></span><span></span><span></span></div><span id="voiceText">Listening... speak now</span><button onclick="stopMic()" style="margin-left:auto;border:0;background:var(--red);color:white;padding:6px 12px;border-radius:20px;cursor:pointer">Stop</button></div>
+    <div id="voiceBar"><div class="wave"><span></span><span></span><span></span><span></span></div><span id="voiceText" style="flex:1;min-width:0">Listening... speak now</span><button onclick="stopMic()" style="border:0;background:var(--red);color:white;padding:6px 12px;border-radius:20px;cursor:pointer;flex-shrink:0">Stop</button></div>
     <div id="uploadMenu">
       <button onclick="openFile('file')">📄 File</button>
       <button onclick="openFile('photo')">🖼️ Photo</button>
@@ -228,8 +216,8 @@ select{border:1px solid var(--grey);background:white;padding:8px 6px;border-radi
       <div class="input-row">
         <button class="mini-btn" onclick="toggleUpload()" title="Upload">＋</button>
         <textarea id="input" rows="1" placeholder="Ask anything... or tap mic to speak"></textarea>
-        <button class="mini-btn" onclick="openLens()" title="Scan"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 7V5a2 2 0 0 1 2-2h2"/><path d="M17 3h2a2 2 0 0 1 2 2v2"/><path d="M21 17v2a2 2 0 0 1-2 2h-2"/><path d="M7 21H5a2 2 0 0 1-2-2v-2"/><circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3"/></svg></button>
-        <button class="mini-btn" onclick="toggleMic()" id="micBtn" title="Voice to type"><svg width="22" height="22" viewBox="0 0 24 24" fill="currentColor"><path d="M12 14a3 3 0 0 0 3-3V5a3 3 0 1 0-6 0v6a3 3 0 0 0 3 3Z"/><path d="M19 11a7 7 0 0 1-14 0M12 18v4" stroke="currentColor" stroke-width="2" fill="none" stroke-linecap="round"/></svg></button>
+        <button class="mini-btn" onclick="openLens()" title="Scan"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 7V5a2 2 0 0 1 2-2h2"/><path d="M17 3h2a2 2 0 0 1 2 2v2"/><path d="M21 17v2a2 2 0 0 1-2 2h-2"/><path d="M7 21H5a2 2 0 0 1-2-2v-2"/><circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3"/></svg></button>
+        <button class="mini-btn" onclick="toggleMic()" id="micBtn" title="Voice to type"><svg width="20" height="20" viewBox="0 0 24 24" fill="currentColor"><path d="M12 14a3 3 0 0 0 3-3V5a3 3 0 1 0-6 0v6a3 3 0 0 0 3 3Z"/><path d="M19 11a7 7 0 0 1-14 0M12 18v4" stroke="currentColor" stroke-width="2" fill="none" stroke-linecap="round"/></svg></button>
         <button class="send" onclick="sendMsg()">➤</button>
       </div>
     </div>
@@ -240,16 +228,16 @@ select{border:1px solid var(--grey);background:white;padding:8px 6px;border-radi
 
 <div id="lensModal">
   <div class="lens-top"><button onclick="closeLens()">✕</button><b>Scan to ask</b><button onclick="switchCam()">⇄</button></div>
-  <div style="position:relative;flex:1"><video id="lensVideo" autoplay playsinline></video><div class="lens-frame"></div></div>
+  <div style="position:relative;flex:1;min-height:0"><video id="lensVideo" autoplay playsinline></video><div class="lens-frame"></div></div>
   <div class="lens-bottom">
     <div class="lens-modes"><button class="active" onclick="setLensMode(this,'Search')">Search</button><button onclick="setLensMode(this,'Homework')">Homework</button><button onclick="setLensMode(this,'Translate')">Translate</button></div>
     <button id="captureBtn" onclick="captureLens()">📷</button>
-    <div style="color:#ccc;font-size:12px">Point at text, homework or object • Tap to capture</div>
+    <div style="color:#ccc;font-size:12px;text-align:center">Point at text, homework or object • Tap to capture</div>
   </div>
 </div>
 
 <div id="lensResult">
-  <div style="display:flex;justify-content:space-between;align-items:center"><b>Scanned Image</b><button onclick="closeLensResult()" style="border:0;background:#eee;width:36px;height:36px;border-radius:50%;cursor:pointer">✕</button></div>
+  <div style="display:flex;justify-content:space-between;align-items:center;gap:8px"><b>Scanned Image</b><button onclick="closeLensResult()" style="border:0;background:#eee;width:36px;height:36px;border-radius:50%;cursor:pointer;flex-shrink:0">✕</button></div>
   <img id="lensImg" src="">
   <p style="color:#666;font-size:14px;margin:12px 0">What do you want to know about this?</p>
   <div style="display:flex;gap:8px;flex-wrap:wrap">
@@ -289,10 +277,10 @@ function login(){ if(currentUser){ alert('Logged in as: '+currentUser.name); ret
 function toggleUpload(){ let m=document.getElementById('uploadMenu'); m.style.display=m.style.display==='block'?'none':'block'; }
 function openFile(type){ document.getElementById('uploadMenu').style.display='none'; if(type==='file') document.getElementById('fileInput').click(); if(type==='photo') document.getElementById('photoInput').click(); if(type==='camera') document.getElementById('camInput').click(); }
 function handleFile(el){ if(el.files[0]){ quick('Explain this file: '+el.files[0].name); } }
-function autoGrow(){ let t=document.getElementById('input'); t.style.height='auto'; t.style.height=Math.min(t.scrollHeight,120)+'px'; }
-function openTips(){ document.getElementById('tipsCard').innerHTML=`<h3>💡 How to use SmartTech AI</h3><p style="font-size:14px;color:#666">Your smart assistant for learning, homework, work and creativity.</p><ul><li>✍️ <b>Type or Speak:</b> Ask anything, or tap 🎤 to speak — it types for you.</li><li>📷 <b>Scan:</b> Tap scanner to scan homework, text or objects.</li><li>🖼️ <b>Create:</b> Type “Create image of...” or “Create Word / PDF / PPT / Excel...”</li><li>📄 <b>Upload:</b> Tap ＋ to add File, Photo or Camera.</li><li>🔊 <b>Read Aloud:</b> Turn ON in sidebar.</li><li>📝 <b>New Chat:</b> Tap 📝 on any AI answer or floating button.</li><li>⌨️ <b>Shortcuts:</b> Press <span class="kbd">Ctrl</span> + <span class="kbd">/</span> to see all shortcuts.</li></ul><button onclick="closeTips()">Got it ✓</button>`; document.getElementById('tipsModal').classList.add('open'); }
-function openWhatsNew(){ document.getElementById('tipsCard').innerHTML=`<h3>✨ What's New</h3><ul><li>📱 <b>Auto-Fit Screen:</b> Now fits any phone, tablet or computer perfectly.</li><li>🤖 <b>Real AI Backend:</b> Answers any question with real AI.</li><li>📝 New Chat button on every AI answer + floating button.</li><li>📷 Google Lens-style scanner.</li><li>🎤 Voice typing — speak, it types, you edit.</li><li>🖼️ Create images, Word, PDF, PPT, Excel by typing.</li><li>📱 Install button always visible before Language.</li></ul><p style="font-size:13px;color:#666">New features will appear here when updates are done.</p><button onclick="closeTips()">Close</button>`; document.getElementById('tipsModal').classList.add('open'); }
-function openShortcuts(){ document.getElementById('tipsCard').innerHTML=`<h3>⌨️ Keyboard Shortcuts</h3><ul><li><span class="kbd">Enter</span> Send message</li><li><span class="kbd">Shift</span> + <span class="kbd">Enter</span> New line</li><li><span class="kbd">Ctrl</span> + <span class="kbd">Enter</span> Send</li><li><span class="kbd">Ctrl</span> + <span class="kbd">K</span> New Chat</li><li><span class="kbd">Ctrl</span> + <span class="kbd">/</span> Shortcuts / Focus</li><li><span class="kbd">Ctrl</span> + <span class="kbd">B</span> Sidebar</li><li><span class="kbd">Ctrl</span> + <span class="kbd">M</span> Mic</li><li><span class="kbd">Ctrl</span> + <span class="kbd">U</span> Upload</li><li><span class="kbd">Esc</span> Close / Stop mic</li><li><span class="kbd">Ctrl</span> + <span class="kbd">A</span> / <span class="kbd">C</span> / <span class="kbd">V</span> / <span class="kbd">Z</span> Select / Copy / Paste / Undo</li></ul><button onclick="closeTips()">Close</button>`; document.getElementById('tipsModal').classList.add('open'); }
+function autoGrow(){ let t=document.getElementById('input'); t.style.height='auto'; t.style.height=Math.min(t.scrollHeight,100)+'px'; }
+function openTips(){ document.getElementById('tipsCard').innerHTML=`<h3>💡 How to use SmartTech AI</h3><p style="font-size:14px;color:#666">Your smart assistant for learning, homework, work and creativity.</p><ul><li>✍️ <b>Type or Speak:</b> Ask anything, or tap 🎤 to speak — it types for you.</li><li>📷 <b>Scan:</b> Tap scanner to scan homework, text or objects.</li><li>🖼️ <b>Create:</b> Type “Create image of...” or “Create Word / PDF / PPT / Excel...”</li><li>📄 <b>Upload:</b> Tap ＋ to add File, Photo or Camera.</li><li>🔊 <b>Read Aloud:</b> Turn ON in sidebar.</li><li>📝 <b>New Chat:</b> Tap 📝 on any AI answer or floating button.</li></ul><button onclick="closeTips()">Got it ✓</button>`; document.getElementById('tipsModal').classList.add('open'); }
+function openWhatsNew(){ document.getElementById('tipsCard').innerHTML=`<h3>✨ What's New</h3><ul><li>📱 <b>Fits Any Screen:</b> No more extending — fits phone, tablet, computer.</li><li>📲 <b>Install Fixed:</b> Install works, and hides after install.</li><li>🤖 <b>Real AI Backend:</b> Answers any question with real AI.</li><li>📝 New Chat button on every AI answer.</li><li>📷 Scanner, 🎤 Voice typing, 🖼️ Create images/docs.</li></ul><p style="font-size:13px;color:#666">New features will appear here when updates are done.</p><button onclick="closeTips()">Close</button>`; document.getElementById('tipsModal').classList.add('open'); }
+function openShortcuts(){ document.getElementById('tipsCard').innerHTML=`<h3>⌨️ Keyboard Shortcuts</h3><ul><li><span class="kbd">Enter</span> Send</li><li><span class="kbd">Shift</span> + <span class="kbd">Enter</span> New line</li><li><span class="kbd">Ctrl</span> + <span class="kbd">K</span> New Chat</li><li><span class="kbd">Ctrl</span> + <span class="kbd">B</span> Sidebar</li><li><span class="kbd">Ctrl</span> + <span class="kbd">M</span> Mic</li><li><span class="kbd">Esc</span> Close / Stop mic</li></ul><button onclick="closeTips()">Close</button>`; document.getElementById('tipsModal').classList.add('open'); }
 function closeTips(){ document.getElementById('tipsModal').classList.remove('open'); }
 async function openLens(){ document.getElementById('lensModal').classList.add('open'); try{ lensStream = await navigator.mediaDevices.getUserMedia({video:{facingMode: usingFront?'user':'environment'}}); document.getElementById('lensVideo').srcObject = lensStream; }catch(e){ alert('Please allow camera permission to scan.'); closeLens(); } }
 function closeLens(){ document.getElementById('lensModal').classList.remove('open'); if(lensStream){ lensStream.getTracks().forEach(t=>t.stop()); lensStream=null; } }
@@ -334,14 +322,14 @@ function generateAnswer(q){
     if(low.includes('image')||low.includes('picture')||low.includes('photo')||low.includes('diagram')){ let topic=q.replace(/create|generate|make|an image|a picture|image|of/gi,'').trim()||q; createImage(topic); return "🖼️ Image created for: "+topic+"\nCheck the new tab to download it."; }
     if(low.includes('word')||low.includes('pdf')||low.includes('ppt')||low.includes('powerpoint')||low.includes('excel')||low.includes('document')||low.includes('doc')){ let type=low.includes('pdf')?'PDF':low.includes('ppt')||low.includes('powerpoint')?'PPT':low.includes('excel')?'Excel':'Word'; createDocFile(type,q); return "📄 "+type+" created for: "+q+"\nIt has been downloaded."; }
   }
-  if(low.includes('photosynthesis')) return "🌱 Photosynthesis\n\nPhotosynthesis is how plants make their own food using sunlight, water and carbon dioxide.\n\nFormula: 6CO₂ + 6H₂O + sunlight → C₆H₁₂O₆ + 6O₂\n\n1. Sunlight is captured by chlorophyll in leaves\n2. Water from roots + CO₂ from air meet in leaf\n3. Plant makes glucose + releases oxygen";
-  if(low.includes('gravity')) return "🌍 Gravity\n\nGravity is the force that pulls objects toward each other. Earth pulls you down, that is why you don't float.\n\n• The bigger the object, the stronger the pull\n• Example: Apple falls down, Moon stays around Earth because of gravity";
-  return "💡 "+q+"\n\nHere is a clear answer:\n\n• Definition: "+q+" is an important concept used in education and daily life.\n• Example: Think of a real-life example you see every day.\n• Why it matters: It helps you understand the world better and pass exams.\n\nAsk me: 'Explain simpler' or 'Give example' or 'Create an image of this'.\n\nNote: Backend is connecting — if you see this, check Cloudflare redeploy / GEMINI_API_KEY.";
+  if(low.includes('photosynthesis')) return "🌱 Photosynthesis\n\nPhotosynthesis is how plants make their own food using sunlight, water and carbon dioxide.\n\nFormula: 6CO₂ + 6H₂O + sunlight → C₆H₁₂O₆ + 6O₂";
+  if(low.includes('gravity')) return "🌍 Gravity\n\nGravity is the force that pulls objects toward each other. Earth pulls you down, that is why you don't float.";
+  return "💡 "+q+"\n\nHere is a clear answer:\n\n• Definition: "+q+" is an important concept.\n• Example: Think of a real-life example you see every day.\n\nNote: Backend is connecting — if you see this, check Cloudflare redeploy / GEMINI_API_KEY.";
 }
 function addMsg(who,text){
   let wrap=document.createElement('div'); wrap.className='msg '+who;
-  if(who==='ai'){ wrap.innerHTML=`<div class="ava">AI</div><div style="min-width:0;flex:1"><div class="msg-top"><b>SmartTech AI</b><button class="newchat-mini" onclick="newChat()" title="New Chat">📝 New Chat</button></div><div class="bubble"></div></div>`; }
-  else { wrap.innerHTML=`<div class="ava">You</div><div style="min-width:0;flex:1;display:flex;justify-content:flex-end"><div class="bubble"></div></div>`; }
+  if(who==='ai'){ wrap.innerHTML=`<div class="ava">AI</div><div class="msg-content"><div class="msg-top"><b>SmartTech AI</b><button class="newchat-mini" onclick="newChat()" title="New Chat">📝 New Chat</button></div><div class="bubble"></div></div>`; }
+  else { wrap.innerHTML=`<div class="ava">You</div><div class="msg-content"><div class="bubble"></div></div>`; }
   wrap.querySelector('.bubble').textContent=text;
   if(who==='ai'){ let act=document.createElement('div'); act.className='actions'; act.innerHTML=`<button onclick="copyText(this)">📋 Copy</button><button onclick="createImagePrompt()">🖼️ Image</button><button onclick="createDocFile('Word','')">📄 Document</button><button onclick="shareAns()">🔗 Share</button>`; wrap.querySelector('.bubble').appendChild(act); }
   document.getElementById('messages').appendChild(wrap);
@@ -352,10 +340,41 @@ function speak(t){ if('speechSynthesis' in window){ speechSynthesis.cancel(); sp
 function shareAns(){ alert('Link copied'); }
 function createImagePrompt(){ let p=prompt('What image?'); if(p) createImage(p); }
 function createImage(topic){ let url='https://image.pollinations.ai/prompt/'+encodeURIComponent(topic+' educational, clean, white background')+'?width=800&height=600&seed='+Date.now(); window.open(url,'_blank'); let c=parseInt(document.getElementById('imgCount').textContent||'0')+1; document.getElementById('imgCount').textContent=c; }
-function createDocFile(type,q){ let content="SmartTech AI\n\nTopic: "+q+"\n\nThis document was created by SmartTech AI.\n\nAsk SmartTech AI for more details, examples and explanations."; let blob,name; if(type==='PDF'){ window.print(); return; } if(type==='Excel'){ blob=new Blob(["Topic\n"+q],{type:'text/csv'}); name='smarttech.csv'; } else if(type==='PPT'){ blob=new Blob([content],{type:'text/plain'}); name='smarttech.txt'; } else { blob=new Blob([content],{type:'text/plain'}); name='smarttech.doc'; } let a=document.createElement('a'); a.href=URL.createObjectURL(blob); a.download=name; a.click(); let c=parseInt(document.getElementById('docCount').textContent||'0')+1; document.getElementById('docCount').textContent=c; }
-window.addEventListener('beforeinstallprompt',e=>{ e.preventDefault(); deferredPrompt=e; });
-async function installApp(){ if(deferredPrompt){ deferredPrompt.prompt(); let r=await deferredPrompt.userChoice; if(r.outcome==='accepted'){ deferredPrompt=null; } } else { alert('To Install:\n\n• Android Chrome: Tap ⋮ Menu → Add to Home Screen\n• iPhone Safari: Tap Share → Add to Home Screen\n• Desktop Chrome: Tap Install icon in address bar'); } }
-window.addEventListener('appinstalled',()=>{ deferredPrompt=null; });
+function createDocFile(type,q){ let content="SmartTech AI\n\nTopic: "+q+"\n\nThis document was created by SmartTech AI."; let blob,name; if(type==='PDF'){ window.print(); return; } if(type==='Excel'){ blob=new Blob(["Topic\n"+q],{type:'text/csv'}); name='smarttech.csv'; } else if(type==='PPT'){ blob=new Blob([content],{type:'text/plain'}); name='smarttech.txt'; } else { blob=new Blob([content],{type:'text/plain'}); name='smarttech.doc'; } let a=document.createElement('a'); a.href=URL.createObjectURL(blob); a.download=name; a.click(); let c=parseInt(document.getElementById('docCount').textContent||'0')+1; document.getElementById('docCount').textContent=c; }
+
+/* === INSTALL - WORKS + HIDES AFTER INSTALL === */
+function isInstalled(){
+  return window.matchMedia('(display-mode: standalone)').matches || window.navigator.standalone === true || localStorage.getItem('st_installed')==='1';
+}
+function updateInstallBtn(){
+  let btn=document.getElementById('installBtn');
+  if(!btn) return;
+  if(isInstalled()){
+    btn.classList.add('hidden-install');
+  } else {
+    btn.classList.remove('hidden-install');
+    btn.textContent='📱 Install';
+  }
+}
+window.addEventListener('beforeinstallprompt',e=>{ e.preventDefault(); deferredPrompt=e; updateInstallBtn(); });
+async function installApp(){
+  if(isInstalled()){ updateInstallBtn(); return; }
+  if(deferredPrompt){
+    deferredPrompt.prompt();
+    const choice = await deferredPrompt.userChoice;
+    if(choice.outcome==='accepted'){
+      localStorage.setItem('st_installed','1');
+      updateInstallBtn();
+      alert('✅ Installing... Check your home screen');
+    }
+    deferredPrompt=null;
+  } else {
+    alert('To Install:\n\n• Android Chrome: Tap ⋮ Menu → Add to Home Screen / Install app\n• iPhone Safari: Tap Share → Add to Home Screen\n• Desktop Chrome: Tap Install icon in address bar');
+  }
+}
+window.addEventListener('appinstalled',()=>{ localStorage.setItem('st_installed','1'); deferredPrompt=null; updateInstallBtn(); });
+updateInstallBtn();
+
 let inputEl=document.getElementById('input');
 inputEl.addEventListener('input', autoGrow);
 inputEl.addEventListener('keydown', e=>{ if(e.key==='Enter' && !e.shiftKey){ e.preventDefault(); sendMsg(); } if(e.key==='Enter' && e.ctrlKey){ e.preventDefault(); sendMsg(); } });
@@ -366,9 +385,6 @@ document.addEventListener('keydown', e=>{
   if(e.key==='/' && !isTyping && document.activeElement.tagName!=='INPUT' && document.activeElement.tagName!=='SELECT'){ e.preventDefault(); inputEl.focus(); }
 });
 document.addEventListener('click',e=>{ if(!e.target.closest('#composer')) document.getElementById('uploadMenu').style.display='none'; if(e.target.id==='tipsModal') closeTips(); });
-// Auto-fit: Fix 100vh on mobile browsers (address bar)
-function fixVH(){ let vh=window.innerHeight*0.01; document.documentElement.style.setProperty('--vh', vh+'px'); }
-window.addEventListener('resize', fixVH); window.addEventListener('orientationchange', ()=>setTimeout(fixVH,300)); fixVH();
 </script>
 <script>
 if ('serviceWorker' in navigator) { window.addEventListener('load', () => { navigator.serviceWorker.register('./sw.js').catch(()=>{}); }); }
