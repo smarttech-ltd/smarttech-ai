@@ -1,47 +1,46 @@
-// Cloudflare Pages Function - SmartTech AI Backend
-// URL: https://smarttech-ai.pages.dev/api/chat
-
+// functions/api/chat.js - FIXED v10.1
 export async function onRequestPost(context) {
   try {
-    const { messages } = await context.request.json();
+    const body = await context.request.json().catch(()=>({}));
+    const messages = body.messages || [];
     const apiKey = context.env.GEMINI_API_KEY;
 
     if (!apiKey) {
-      return Response.json({ reply: "Backend key not set. Add GEMINI_API_KEY in Cloudflare." }, { status: 500 });
+      return Response.json({ reply: "⚠️ GEMINI_API_KEY not set in Cloudflare. Go to Pages > smarttech-ai > Settings > Environment variables > Add GEMINI_API_KEY" });
     }
 
-    // Last user message
-    const lastMsg = messages[messages.length - 1]?.content || "";
+    const lastMsg = messages[messages.length - 1]?.content || "hi";
 
-    const systemPrompt = `You are SmartTech AI, a friendly helpful assistant for students in Kenya.
-Explain simply, with examples. Use simple English unless user asks Swahili/French/Lingala.
-For homework: explain step-by-step, don't just give final answer.
-For "Create image of...": reply with IMAGE: [topic]
-For "Create Word/PDF/PPT/Excel": reply with DOC: [type] [topic]
-Keep answers short, clear, with bullet points.`;
+    const systemPrompt = `You are SmartTech AI, friendly assistant for students in Kenya. Explain simply, with examples. Use simple English unless user asks Swahili/French/Lingala. For homework, explain step-by-step.`;
 
-    const res = await fetch(
-      `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.0-flash:generateContent?key=${apiKey}`,
-      {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          contents: [
-            { role: "user", parts: [{ text: systemPrompt + "\n\nUser: " + lastMsg }] }
-          ]
-        })
-      }
-    );
+    // Try 1.5-flash first - most stable free model
+    const url = `https://generativelanguage.googleapis.com/v1beta/models/gemini-1.5-flash:generateContent?key=${apiKey}`;
 
-    const data = await res.json();
-    let reply = data.candidates?.[0]?.content?.parts?.[0]?.text || "Sorry, I didn't get that. Try again.";
-
-    return Response.json({ reply }, {
-      headers: { "Access-Control-Allow-Origin": "*" }
+    const res = await fetch(url, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        contents: [{ role: "user", parts: [{ text: systemPrompt + "\n\nUser: " + lastMsg }] }],
+        generationConfig: { temperature: 0.7, maxOutputTokens: 1000 }
+      })
     });
 
+    const data = await res.json();
+
+    // If Gemini error, show it - so we know what to fix
+    if (data.error) {
+      return Response.json({ reply: "⚠️ Gemini Error: " + data.error.message + " (Code: " + data.error.code + ")" });
+    }
+
+    let reply = data.candidates?.[0]?.content?.parts?.[0]?.text;
+    if (!reply) {
+      return Response.json({ reply: "⚠️ Gemini returned empty. Raw: " + JSON.stringify(data).slice(0, 300) });
+    }
+
+    return Response.json({ reply }, { headers: { "Access-Control-Allow-Origin": "*" } });
+
   } catch (e) {
-    return Response.json({ reply: "Error: " + e.message }, { status: 500 });
+    return Response.json({ reply: "⚠️ Backend Error: " + e.message });
   }
 }
 
