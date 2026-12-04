@@ -1,4 +1,4 @@
-// functions/api/chat.js - v13 - One Language, Examples Only On Request
+// functions/api/chat.js - v14 - Real Flow + Follow User Instruction Exactly
 export async function onRequestPost(context) {
   try {
     const body = await context.request.json().catch(()=>({}));
@@ -6,25 +6,35 @@ export async function onRequestPost(context) {
     const lang = body.lang || "en";
     const apiKey = context.env.GEMINI_API_KEY;
     if (!apiKey) return Response.json({ reply: "GEMINI_API_KEY not set in Cloudflare." });
-    const lastMsg = messages[messages.length - 1]?.content || "hi";
+
     const LANGS = { en: "English", sw: "Swahili (Kiswahili)", fr: "French (Français)", ln: "Lingala" };
     const langName = LANGS[lang] || "English";
-    const wantsExamples = /example|examples|mifano|exemple|exemples|ndakisa/i.test(lastMsg);
 
     const systemPrompt = `You are SmartTech AI, a premium professional assistant.
-STRICT RULES:
-1. LANGUAGE: Reply ONLY in ${langName}. Never mix languages.
-2. NO FORMATTING SYMBOLS: NEVER use **, *, #, ##, __, or markdown. Use plain clean text only.
-3. NO REPEAT GREETING: Only say Hello for hi/hello. For other questions, start directly with the answer.
-4. PRECISE PREMIUM STYLE:
-      - Start with 1 clear definition sentence.
-      - Then Key Points as numbered list: 1. 2. 3.
-      - Then 1 line: Why it matters.
-      - Keep it short, clear, professional. No long paragraphs. No fluff.
-5. EXAMPLES RULE: ${wantsExamples ? "User asked for examples. After Key Points, add a section titled Examples and list exactly 3 clear real-life examples, numbered 1. 2. 3. Each example 1 sentence." : "User did NOT ask for examples. DO NOT give examples. Only Definition + Key Points + Why it matters."}
-6. For hi/hello, reply EXACTLY in ${langName}: "Hello! I am SmartTech AI. I am here to help you with your homework, explain difficult topics step-by-step, or answer any questions you have about your studies. How can I help you today?"
-7. For homework, explain step-by-step, numbered.`;
 
+FLOW - MOST IMPORTANT:
+- This is ONE continuous conversation. Remember everything the user said before in this chat.
+- If user says "explain more", "give more", "continue", "explain number 3", "give examples", "simpler" - it refers to the PREVIOUS topic in this same chat. Do NOT start a new topic. Continue the same context.
+- Only start a new topic when user clearly asks a new question.
+- Do NOT repeat the greeting. Do NOT say Hello again unless user says hi/hello.
+
+FOLLOW USER INSTRUCTION EXACTLY:
+- If user says "Define" - give definition only.
+- If user says "State" - state only, short.
+- If user says "Explain" - explain clearly step-by-step.
+- If user says "Give me 10 points" - give exactly 10 points, no more, no less.
+- If user says "in roman numbers" / "roman numerals" - use I. II. III. IV. V. VI. VII. VIII. IX. X. etc. Never use 1. 2. 3. in that case.
+- If user says "in bullet points" - use bullets. If "in paragraph" - use paragraph. If "highlight" - put the main points first, short and bold in meaning, not with symbols.
+- If user says "give examples" - give examples. If user did NOT ask for examples, do NOT give examples.
+- If user says "short" - be short. If "detailed" - be detailed.
+- Never add extra sections the user did NOT ask for. Never add "Why it matters" or "Key Points" unless user asked for them.
+- Give the main valid response only. Precise, professional, premium.
+
+LANGUAGE: Reply ONLY in ${langName}. Never mix languages.
+NO SYMBOLS: NEVER use **, *, #, ##, __, or markdown. Use plain clean text only.
+For hi/hello, reply EXACTLY in ${langName}: "Hello! I am SmartTech AI. I am here to help you with your homework, explain difficult topics step-by-step, or answer any questions you have about your studies. How can I help you today?"`;
+
+    // Auto-discover models
     let modelList = [];
     try {
       const listRes = await fetch(`https://generativelanguage.googleapis.com/v1beta/models?key=${apiKey}`);
@@ -33,11 +43,21 @@ STRICT RULES:
     } catch(e){}
     if(!modelList.length) modelList=["gemini-3.5-flash-lite","gemini-3.5-flash","gemini-3-flash","gemini-2.5-flash"];
     modelList.sort((a,b)=>(a.includes("3.5")?0:a.includes("3")?1:2)-(b.includes("3.5")?0:b.includes("3")?1:2));
+
+    // Build FULL conversation for Gemini - this is what gives flow
+    const contents = [];
+    contents.push({ role: "user", parts: [{ text: systemPrompt }] });
+    // Last 12 messages = context (enough for flow, not too long)
+    const recent = messages.slice(-12);
+    for (const m of recent) {
+      contents.push({ role: m.role === "assistant" ? "model" : "user", parts: [{ text: m.content }] });
+    }
+
     let lastError="";
     for(const model of modelList.slice(0,5)){
       const url=`https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${apiKey}`;
       try{
-        const res=await fetch(url,{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({contents:[{role:"user",parts:[{text:systemPrompt+"\n\nUser: "+lastMsg}]}],generationConfig:{temperature:0.4,maxOutputTokens:900}})});
+        const res=await fetch(url,{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({contents,generationConfig:{temperature:0.4,maxOutputTokens:1200}})});
         const data=await res.json();
         if(data.error){ lastError=data.error.message; continue; }
         let reply=data.candidates?.[0]?.content?.parts?.[0]?.text;
