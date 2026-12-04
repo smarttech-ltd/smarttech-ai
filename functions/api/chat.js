@@ -1,4 +1,4 @@
-// functions/api/chat.js - FIXED v10.2 - Auto Model Fallback
+// functions/api/chat.js - v10.3 - Auto-Discover Models (Never Breaks Again)
 export async function onRequestPost(context) {
   try {
     const body = await context.request.json().catch(()=>({}));
@@ -6,24 +6,44 @@ export async function onRequestPost(context) {
     const apiKey = context.env.GEMINI_API_KEY;
 
     if (!apiKey) {
-      return Response.json({ reply: "⚠️ GEMINI_API_KEY not set in Cloudflare. Go to Pages > smarttech-ai > Settings > Environment variables > Add GEMINI_API_KEY" });
+      return Response.json({ reply: "⚠️ GEMINI_API_KEY not set in Cloudflare." });
     }
 
     const lastMsg = messages[messages.length - 1]?.content || "hi";
-
     const systemPrompt = `You are SmartTech AI, friendly assistant for students in Kenya. Explain simply, with examples. Use simple English unless user asks Swahili/French/Lingala. For homework, explain step-by-step.`;
 
-    // Try models in order - first one that works wins
-    const models = [
-      "gemini-2.5-flash",
-      "gemini-2.0-flash",
-      "gemini-2.5-flash-lite",
-      "gemini-2.0-flash-lite"
-    ];
+    // 1. Ask Google: What models do I have?
+    let modelList = [];
+    try {
+      const listRes = await fetch(`https://generativelanguage.googleapis.com/v1beta/models?key=${apiKey}`);
+      const listData = await listRes.json();
+      if (listData.models) {
+        modelList = listData.models
+          .map(m => m.name.replace("models/",""))
+          .filter(n => n.includes("flash") || n.includes("pro"))
+          .filter(n => !n.includes("image") && !n.includes("embedding") && !n.includes("tts"));
+      }
+    } catch(e) {}
+
+    // 2. Fallback list if discovery fails - 3.5 is current in 2026
+    if (!modelList.length) {
+      modelList = [
+        "gemini-3.5-flash-lite",
+        "gemini-3.5-flash",
+        "gemini-3-flash",
+        "gemini-2.5-flash",
+        "gemini-2.5-flash-lite"
+      ];
+    }
+
+    // Prefer flash-lite first (fastest + free), then flash
+    modelList.sort((a,b)=>{
+      const score = (n)=> n.includes("3.5") ? 0 : n.includes("3") ? 1 : 2;
+      return score(a)-score(b);
+    });
 
     let lastError = "";
-
-    for (const model of models) {
+    for (const model of modelList.slice(0,5)) {
       const url = `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${apiKey}`;
       try {
         const res = await fetch(url, {
@@ -35,19 +55,11 @@ export async function onRequestPost(context) {
           })
         });
         const data = await res.json();
-        if (data.error) {
-          lastError = model + ": " + data.error.message;
-          continue; // Try next model
-        }
+        if (data.error) { lastError = model + ": " + data.error.message; continue; }
         let reply = data.candidates?.[0]?.content?.parts?.[0]?.text;
-        if (reply) {
-          return Response.json({ reply }, { headers: { "Access-Control-Allow-Origin": "*" } });
-        }
-        lastError = model + ": empty reply";
-      } catch (e) {
-        lastError = model + ": " + e.message;
-        continue;
-      }
+        if (reply) return Response.json({ reply }, { headers: { "Access-Control-Allow-Origin": "*" } });
+        lastError = model + ": empty";
+      } catch(e){ lastError = model + ": " + e.message; continue; }
     }
 
     return Response.json({ reply: "⚠️ All models failed. Last error: " + lastError });
