@@ -229,11 +229,17 @@ let readAloudOn = false;
 let lensStream = null, lensMode = 'Search', usingFront = false;
 let recog = null, micOn = false;
 let micBaseText = '';
+let chatHistory = [];
 
 if(currentUser){ document.getElementById('userName').textContent=currentUser.name; document.getElementById('userEmail').textContent=currentUser.email; document.getElementById('avatar').textContent=currentUser.name[0].toUpperCase(); }
 
 function toggleSidebar(){ document.getElementById('sidebar').classList.toggle('hidden'); }
-function newChat(){ document.getElementById('messages').innerHTML=''; document.getElementById('welcomeBox').style.display='block'; document.getElementById('input').focus(); }
+function newChat(){
+  document.getElementById('messages').innerHTML='';
+  chatHistory = [];
+  document.getElementById('welcomeBox').style.display='block';
+  document.getElementById('input').focus();
+}
 function quick(q){ document.getElementById('input').value=q; autoGrow(); sendMsg(); }
 function loadHistory(q){ document.getElementById('input').value=q; autoGrow(); sendMsg(); }
 function searchChats(v){ }
@@ -265,7 +271,7 @@ function openTips(){
   document.getElementById('tipsModal').classList.add('open');
 }
 function openWhatsNew(){
-  document.getElementById('tipsCard').innerHTML=`<h3>✨ What's New</h3><ul><li>📝 New Chat button on every AI answer + floating button.</li><li>📷 Google Lens-style scanner.</li><li>🎤 Voice typing — speak, it types, you edit.</li><li>🖼️ Create images, Word, PDF, PPT, Excel by typing.</li><li>📱 Install button always visible before Language.</li><li>⌨️ Full keyboard shortcuts like ChatGPT / WhatsApp.</li></ul><p style="font-size:13px;color:#666">New features will appear here when updates are done.</p><button onclick="closeTips()">Close</button>`;
+  document.getElementById('tipsCard').innerHTML=`<h3>✨ What's New</h3><ul><li>🤖 <b>Real AI Backend:</b> Now answers any question with real AI, not fixed answers.</li><li>📝 New Chat button on every AI answer + floating button.</li><li>📷 Google Lens-style scanner.</li><li>🎤 Voice typing — speak, it types, you edit.</li><li>🖼️ Create images, Word, PDF, PPT, Excel by typing.</li><li>📱 Install button always visible before Language.</li><li>⌨️ Full keyboard shortcuts like ChatGPT / WhatsApp.</li></ul><p style="font-size:13px;color:#666">New features will appear here when updates are done.</p><button onclick="closeTips()">Close</button>`;
   document.getElementById('tipsModal').classList.add('open');
 }
 function openShortcuts(){
@@ -282,8 +288,7 @@ function openShortcuts(){
   <li><span class="kbd">Esc</span> Close popup / Stop mic / Stop speaking</li>
   <li><span class="kbd">Ctrl</span> + <span class="kbd">A</span> Select all in chat box</li>
   <li><span class="kbd">Ctrl</span> + <span class="kbd">C</span> / <span class="kbd">V</span> / <span class="kbd">X</span> / <span class="kbd">Z</span> Copy / Paste / Cut / Undo — works in chat box</li>
-  <li><span class="kbd">↑</span> / <span class="kbd">↓</span> Move in chat box history / scroll</li>
-  <li><span class="kbd">Tab</span> Move between buttons</li>
+  <li><span class="kbd">↑</span> / <span class="kbd">↓</span> Move in chat box / scroll</li>
   </ul><p style="font-size:13px;color:#666">Phone: Long-press text to Copy / Paste. Tap mic to speak.</p><button onclick="closeTips()">Close</button>`;
   document.getElementById('tipsModal').classList.add('open');
 }
@@ -321,20 +326,46 @@ function startMic(){
 }
 function stopMic(){ micOn=false; document.getElementById('micBtn').classList.remove('recording'); document.getElementById('voiceBar').classList.remove('show'); if(recog){ try{recog.stop()}catch(e){} recog=null; } document.getElementById('input').focus(); }
 
+/* ===== BACKEND - REAL AI ===== */
 async function sendMsg(){
   let inp=document.getElementById('input'); let q=inp.value.trim(); if(!q) return;
   if(micOn) stopMic();
   document.getElementById('welcomeBox').style.display='none';
   document.getElementById('uploadMenu').style.display='none';
-  addMsg('user',q); inp.value=''; inp.style.height='auto'; inp.placeholder='Ask anything... or tap mic to speak';
+  addMsg('user',q); inp.value=''; inp.style.height='auto';
+  chatHistory.push({role:'user', content:q});
   document.getElementById('typingRow').style.display='flex';
-  setTimeout(()=>{
+  try{
+    const res = await fetch('/api/chat', {
+      method:'POST',
+      headers:{'Content-Type':'application/json'},
+      body: JSON.stringify({ messages: chatHistory })
+    });
+    const data = await res.json();
+    let ans = data.reply || generateAnswer(q);
+    document.getElementById('typingRow').style.display='none';
+    if(ans.startsWith('IMAGE:')){
+      let topic = ans.replace('IMAGE:','').trim();
+      createImage(topic);
+      ans = "🖼️ Image created for: "+topic+"\nCheck new tab to download.";
+    }
+    if(ans.startsWith('DOC:')){
+      let parts = ans.replace('DOC:','').trim();
+      let type = parts.includes('PDF')?'PDF':parts.includes('PPT')?'PPT':parts.includes('Excel')?'Excel':'Word';
+      createDocFile(type, parts);
+      ans = "📄 "+type+" created for: "+parts;
+    }
+    addMsg('ai',ans);
+    chatHistory.push({role:'assistant', content:ans});
+    chats.push({q,ans,time:Date.now()}); localStorage.setItem('st_chats',JSON.stringify(chats));
+    if(readAloudOn) speak(ans);
+  }catch(e){
     document.getElementById('typingRow').style.display='none';
     let ans = generateAnswer(q);
     addMsg('ai',ans);
-    chats.push({q,ans,time:Date.now()}); localStorage.setItem('st_chats',JSON.stringify(chats));
+    chatHistory.push({role:'assistant', content:ans});
     if(readAloudOn) speak(ans);
-  },900);
+  }
 }
 
 function generateAnswer(q){
@@ -352,12 +383,11 @@ function generateAnswer(q){
   }
   if(low.includes('photosynthesis')) return "🌱 Photosynthesis\n\nPhotosynthesis is how plants make their own food using sunlight, water and carbon dioxide.\n\nFormula: 6CO₂ + 6H₂O + sunlight → C₆H₁₂O₆ + 6O₂\n\n1. Sunlight is captured by chlorophyll in leaves\n2. Water from roots + CO₂ from air meet in leaf\n3. Plant makes glucose + releases oxygen";
   if(low.includes('gravity')) return "🌍 Gravity\n\nGravity is the force that pulls objects toward each other. Earth pulls you down, that is why you don't float.\n\n• The bigger the object, the stronger the pull\n• Example: Apple falls down, Moon stays around Earth because of gravity";
-  return "💡 "+q+"\n\nHere is a clear answer:\n\n• Definition: "+q+" is an important concept used in education and daily life.\n• Example: Think of a real-life example you see every day.\n• Why it matters: It helps you understand the world better and pass exams.\n\nAsk me: 'Explain simpler' or 'Give example' or 'Create an image of this'.\n\nNote: Full real answers unlock after backend is connected — next step.";
+  return "💡 "+q+"\n\nHere is a clear answer:\n\n• Definition: "+q+" is an important concept used in education and daily life.\n• Example: Think of a real-life example you see every day.\n• Why it matters: It helps you understand the world better and pass exams.\n\nAsk me: 'Explain simpler' or 'Give example' or 'Create an image of this'.\n\nNote: Backend is connecting — if you see this, check Cloudflare redeploy / GEMINI_API_KEY.";
 }
 
 function addMsg(who,text){
   let wrap=document.createElement('div'); wrap.className='msg '+who;
-  // FIX: Only AI gets New Chat. User gets NO button - removes double entry.
   if(who==='ai'){
     wrap.innerHTML=`<div class="ava">AI</div><div><div class="msg-top"><b>SmartTech AI</b><button class="newchat-mini" onclick="newChat()" title="New Chat">📝 New Chat</button></div><div class="bubble"></div></div>`;
   } else {
@@ -391,8 +421,6 @@ function createDocFile(type,q){
   let a=document.createElement('a'); a.href=URL.createObjectURL(blob); a.download=name; a.click();
   let c=parseInt(document.getElementById('docCount').textContent||'0')+1; document.getElementById('docCount').textContent=c;
 }
-
-/* INSTALL - Always visible */
 window.addEventListener('beforeinstallprompt',e=>{ e.preventDefault(); deferredPrompt=e; });
 async function installApp(){
   if(deferredPrompt){ deferredPrompt.prompt(); let r=await deferredPrompt.userChoice; if(r.outcome==='accepted'){ deferredPrompt=null; } }
@@ -400,18 +428,14 @@ async function installApp(){
 }
 window.addEventListener('appinstalled',()=>{ deferredPrompt=null; });
 
-/* KEYBOARD SHORTCUTS - Like ChatGPT / Meta AI / WhatsApp */
 let inputEl = document.getElementById('input');
 inputEl.addEventListener('input', autoGrow);
 inputEl.addEventListener('keydown', e=>{
   if(e.key==='Enter' && !e.shiftKey){ e.preventDefault(); sendMsg(); }
-  // Shift+Enter = new line (default in textarea, allowed)
-  // Ctrl+Enter = send
   if(e.key==='Enter' && e.ctrlKey){ e.preventDefault(); sendMsg(); }
 });
 document.addEventListener('keydown', e=>{
   let isTyping = document.activeElement===inputEl;
-  // Esc = close / stop
   if(e.key==='Escape'){
     if(micOn) stopMic();
     if('speechSynthesis' in window) speechSynthesis.cancel();
@@ -427,9 +451,7 @@ document.addEventListener('keydown', e=>{
     if(k==='u'){ e.preventDefault(); toggleUpload(); }
     if(k==='l'){ e.preventDefault(); inputEl.focus(); }
     if(k==='/'){ e.preventDefault(); if(isTyping) openShortcuts(); else inputEl.focus(); }
-    // Ctrl+A, C, V, X, Z work natively - do not block
   }
-  // Press / to focus when not typing (like ChatGPT)
   if(e.key==='/' && !isTyping && document.activeElement.tagName!=='INPUT' && document.activeElement.tagName!=='SELECT'){ e.preventDefault(); inputEl.focus(); }
 });
 document.addEventListener('click',e=>{ if(!e.target.closest('#composer')) document.getElementById('uploadMenu').style.display='none'; if(e.target.id==='tipsModal') closeTips(); });
