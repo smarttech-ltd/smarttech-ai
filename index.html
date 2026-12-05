@@ -2,66 +2,212 @@
 <html lang="en">
 <head>
 <meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
-<title>SmartTech AI</title>
-<link rel="icon" type="image/png" href="favicon.png">
-<link rel="manifest" href="manifest.json">
-<meta name="theme-color" content="#0A2540">
-<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="style.css">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Chat</title>
+<style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+  body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; background: #fff; display: flex; flex-direction: column; height: 100vh; }
+  #chatHeader { display: flex; align-items: center; justify-content: space-between; padding: 12px 14px; border-bottom: 1px solid #eee; background: #fff; position: sticky; top: 0; z-index: 10; }
+  #chatHeader b { font-size: 16px; }
+  #newChatBtn { background: #f1f5f9; border: 1px solid #e2e8f0; padding: 6px 14px; border-radius: 20px; font-size: 13px; cursor: pointer; }
+  #chatBox { flex: 1; overflow-y: auto; padding: 12px; padding-bottom: 90px; display: flex; flex-direction: column; }
+  .wrap { display: flex; width: 100%; margin: 6px 0; }
+  .wrap.user { justify-content: flex-end; }
+  .wrap.ai { justify-content: flex-start; }
+  .bubble { max-width: 82%; padding: 10px 14px; border-radius: 18px; font-size: 15px; line-height: 1.5; white-space: pre-wrap; word-wrap: break-word; }
+  .wrap.user .bubble { background: #1a2a4a; color: #fff; border-bottom-right-radius: 4px; }
+  .wrap.ai .bubble { background: #f1f5f9; color: #111; border-bottom-left-radius: 4px; }
+  .actions { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
+  .actions button { border: 1px solid #e2e8f0; background: #fff; padding: 4px 10px; border-radius: 20px; font-size: 12px; cursor: pointer; }
+  .typing { background: #f1f5f9; padding: 10px 14px; border-radius: 18px; border-bottom-left-radius: 4px; font-size: 15px; }
+  #inputBar { position: fixed; bottom: 0; left: 0; right: 0; background: #fff; border-top: 1px solid #eee; padding: 10px 12px; display: flex; gap: 8px; }
+  #userInput { flex: 1; padding: 10px 14px; border: 1px solid #e2e8f0; border-radius: 24px; font-size: 15px; outline: none; }
+  #sendBtn { background: #1a2a4a; color: #fff; border: none; padding: 10px 18px; border-radius: 24px; font-size: 15px; cursor: pointer; }
+  #langBar { display: flex; gap: 6px; padding: 8px 12px; border-bottom: 1px solid #f1f5f9; overflow-x: auto; }
+  #langBar button { border: 1px solid #e2e8f0; background: #fff; padding: 4px 10px; border-radius: 20px; font-size: 12px; cursor: pointer; }
+  #langBar button.active { background: #1a2a4a; color: #fff; }
+</style>
 </head>
 <body>
-<aside id="sidebar" class="hidden">
-  <div class="side-top"><div class="logo"><img src="favicon.png" alt=""> SmartTech</div><button class="icon-btn" onclick="toggleSidebar()" style="background:#132E4D;color:white;border:0">✕</button></div>
-  <button class="btn-new" onclick="newChat()">＋ New Chat</button>
-  <input class="search" id="searchInput" placeholder="🔍 Search chats..." oninput="renderHistory(this.value)">
-  <div class="menu">
-    <h4>Chat History</h4><div id="historyList"></div>
-    <h4>Library</h4>
-    <button onclick="openPanel('saved')">⭐ Saved <span class="badge" id="savedCount">0</span></button>
-    <button onclick="openPanel('images')">🖼️ My Images <span class="badge" id="imgCount">0</span></button>
-    <button onclick="openPanel('docs')">📄 My Documents <span class="badge" id="docCount">0</span></button>
-    <button onclick="openPanel('bookmarks')">🔖 Bookmarks <span class="badge" id="bmCount">0</span></button>
-    <h4>Settings</h4>
-    <button onclick="toggleTheme()">🌙 Dark / Light</button>
-    <button onclick="openLangModal()">🌐 Language</button>
-    <button onclick="toggleReadAloud()" id="readBtn">🔊 Read Aloud: OFF</button>
-    <button onclick="exportChats()">📤 Export Chats</button>
-    <button onclick="document.getElementById('importFile').click()">📥 Import Chats</button>
-    <input type="file" id="importFile" accept=".json" style="display:none" onchange="importChats(this)">
-  </div>
-  <div class="side-bottom"><div class="user-box" onclick="openAccount()"><div class="avatar" id="avatar">G</div><div style="min-width:0;overflow:hidden;flex:1"><div id="userName" style="font-weight:700;font-size:14px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">Guest User</div><div style="white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-size:12px;color:#B9C9E2" id="userEmail">Tap to create account</div></div><span>›</span></div><div id="storageInfo" style="font-size:11px;color:#8AA0BE;margin-top:6px;text-align:center"></div></div>
-</aside>
-<main id="main">
-  <header><button class="icon-btn" onclick="toggleSidebar()">☰</button><b>SmartTech AI</b><div class="spacer"></div><button id="installBtn" onclick="installApp()">📱 Install</button><select id="langSelect" onchange="setLang(this.value)"><option value="en">🌐 English</option><option value="sw">Swahili</option><option value="fr">French</option><option value="ln">Lingala</option></select><button class="icon-btn" onclick="toggleTheme()">🌙</button><button class="icon-btn" onclick="openAccount()">👤</button></header>
-  <button id="floatNew" onclick="newChat()" title="New Chat">📝</button>
-  <div id="chat"><div class="center"><div class="welcome" id="welcomeBox"><img src="favicon.png" alt=""><h1>Welcome to SmartTech AI 📡<br><span>Get your quick responses!</span></h1><div class="tips-box"><div class="tips-btns"><button class="btn-tips" onclick="openTips()">💡 How to Use</button><button class="btn-newfeat" onclick="openWhatsNew()">✨ What's New</button></div><div class="lang-note" id="langNote">AI Language: English</div><div class="lang-note" id="timeNote">Loading time...</div><div class="lang-note" id="weatherNote">Loading weather...</div></div></div><div id="messages"></div><div class="msg ai" id="typingRow" style="display:none"><div class="ava">AI</div><div class="msg-content"><div class="bubble">Thinking...</div></div></div></div></div>
-  <div id="composer"><div id="voiceBar"><div class="wave"><span></span><span></span><span></span><span></span></div><span id="voiceText" style="flex:1;min-width:0">Listening... speak now</span><button onclick="stopMic()" style="border:0;background:#EA4335;color:white;padding:6px 12px;border-radius:20px;cursor:pointer">Stop</button></div><div id="uploadMenu"><button onclick="openFile('file')">📄 File / Document</button><button onclick="openFile('photo')">🖼️ Photo</button><button onclick="openFile('camera')">📷 Camera</button></div><div class="composer-inner"><div class="input-row"><button class="mini-btn" onclick="toggleUpload()">＋</button><textarea id="input" rows="1" placeholder="Ask anything... time, weather, homework"></textarea><button class="mini-btn lens-btn" onclick="openLens()" title="Scan with Lens">📷</button><button class="mini-btn mic-btn" onclick="toggleMic()" id="micBtn" title="Voice">🎤</button><button class="send" onclick="sendMsg()">➤</button></div></div></div>
-</main>
-<div id="tipsModal"><div class="tips-card" id="tipsCard"></div></div>
-<div id="panelModal"><div class="panel-card" id="panelCard"></div></div>
-<div id="langModal"><div class="panel-card"><h3>🌐 Choose Language</h3><p style="font-size:13px;color:#666">AI will answer ONLY in this language.</p><button class="lang-opt" data-lang="en" onclick="pickLang('en')">🇬🇧 English</button><button class="lang-opt" data-lang="sw" onclick="pickLang('sw')">🇰🇪 Swahili (Kiswahili)</button><button class="lang-opt" data-lang="fr" onclick="pickLang('fr')">🇫🇷 French (Français)</button><button class="lang-opt" data-lang="ln" onclick="pickLang('ln')">🇨🇬 Lingala</button><button onclick="closeModals()">Done</button></div></div>
-<div id="accountModal"><div class="panel-card" id="accountCard"></div></div>
-<div id="lensModal">
-  <div class="lens-top"><button onclick="closeLens()">✕</button><b>🔍 SmartTech Lens</b><button onclick="switchCam()">⇄</button></div>
-  <div style="position:relative;flex:1;min-height:0">
-    <video id="lensVideo" autoplay playsinline></video>
-    <div class="lens-frame"></div>
-    <div class="lens-corner" style="top:60px;left:14px;border-right:0;border-bottom:0"></div>
-    <div class="lens-corner" style="top:60px;right:14px;border-left:0;border-bottom:0"></div>
-    <div class="lens-corner" style="bottom:20px;left:14px;border-right:0;border-top:0;top:auto"></div>
-    <div class="lens-corner" style="bottom:20px;right:14px;border-left:0;border-top:0;top:auto"></div>
-  </div>
-  <div class="lens-bottom">
-    <div class="lens-hint">📷 Point at a question, homework or text • Tap to scan</div>
-    <div class="lens-modes"><button class="active" onclick="setLensMode(this,'Search')">🔍 Search</button><button onclick="setLensMode(this,'Homework')">📚 Homework</button><button onclick="setLensMode(this,'Translate')">🌐 Translate</button><button onclick="setLensMode(this,'Solve')">✏️ Solve</button></div>
-    <button id="captureBtn" onclick="captureLens()">📷</button>
-    <div style="color:#ccc;font-size:12px">Google Lens style • Auto reads text • Auto answers</div>
-  </div>
+
+<div id="chatHeader">
+  <b>💬 Chat</b>
+  <button id="newChatBtn" onclick="startNewChat()">+ New Chat</button>
 </div>
-<div id="lensResult"></div>
-<input type="file" id="fileInput" accept=".pdf,.doc,.docx,.txt,.xls,.xlsx,.ppt,.pptx" onchange="handleFile(this)"><input type="file" id="camInput" accept="image/*" capture="environment" onchange="handleFile(this)"><input type="file" id="photoInput" accept="image/*" onchange="handleFile(this)">
-<script src="app.js"></script>
-<script>if ('serviceWorker' in navigator) { window.addEventListener('load', () => { navigator.serviceWorker.register('./sw.js').catch(()=>{}); }); }</script>
+
+<div id="langBar">
+  <button class="active" onclick="setLang('en',this)">English</button>
+  <button onclick="setLang('sw',this)">Swahili</button>
+  <button onclick="setLang('fr',this)">French</button>
+  <button onclick="setLang('ln',this)">Lingala</button>
+</div>
+
+<div id="chatBox"></div>
+
+<div id="inputBar">
+  <input id="userInput" placeholder="Ask anything..." onkeydown="if(event.key==='Enter') sendMessage()">
+  <button id="sendBtn" onclick="sendMessage()">Send</button>
+</div>
+
+<script>
+let messages = [];
+let currentLang = "en";
+let currentChatId = localStorage.getItem("smarttech_current_chat") || "chat_1";
+
+function setLang(l, btn) {
+  currentLang = l;
+  document.querySelectorAll("#langBar button").forEach(b => b.classList.remove("active"));
+  if (btn) btn.classList.add("active");
+}
+
+function loadChat() {
+  try {
+    let saved = JSON.parse(localStorage.getItem("smarttech_chats") || "{}");
+    messages = saved[currentChatId] || [];
+  } catch(e){ messages = []; }
+  renderAll();
+  if (messages.length === 0) {
+    addMessage("ai", "Hello! How can I help you today?");
+  }
+}
+
+function renderAll() {
+  let box = document.getElementById("chatBox");
+  box.innerHTML = "";
+  messages.forEach(m => renderBubble(m.role, m.content, false));
+  box.scrollTop = box.scrollHeight;
+}
+
+// NO LABELS: No "You", No "SmartTech AI", No avatar, No New Chat per message. Alignment + color only.
+function renderBubble(role, content, save = true) {
+  let box = document.getElementById("chatBox");
+  let wrap = document.createElement("div");
+  wrap.className = "wrap " + (role === "user" ? "user" : "ai");
+  let bubble = document.createElement("div");
+  bubble.className = "bubble";
+
+  if (content.startsWith("IMAGE:")) {
+    let topic = content.replace("IMAGE:", "").trim();
+    bubble.innerHTML = `Here is an image for: ${topic}<br><img src="https://image.pollinations.ai/prompt/${encodeURIComponent(topic)}?width=800&height=600" style="max-width:100%;border-radius:12px;margin-top:6px;">`;
+  } else if (content.startsWith("DOC:")) {
+    bubble.textContent = content;
+  } else {
+    bubble.textContent = content;
+  }
+
+  // AI actions under bubble - no label
+  if (role === "ai") {
+    let actions = document.createElement("div");
+    actions.className = "actions";
+    actions.innerHTML = `
+      <button onclick="copyText(this)">📋 Copy</button>
+      <button onclick="makeImage(this)">🖼️ Image</button>
+      <button onclick="makeDoc(this)">📄 Document</button>
+      <button onclick="saveMsg(this)">⭐ Save</button>
+      <button onclick="bookmarkMsg(this)">🔖 Bookmark</button>
+    `;
+    bubble.appendChild(actions);
+  }
+
+  wrap.appendChild(bubble);
+  box.appendChild(wrap);
+  box.scrollTop = box.scrollHeight;
+}
+
+function addMessage(role, content) {
+  messages.push({ role, content });
+  renderBubble(role, content, false);
+  saveChat();
+}
+
+function saveChat() {
+  let all = {};
+  try { all = JSON.parse(localStorage.getItem("smarttech_chats") || "{}"); } catch(e){}
+  all[currentChatId] = messages;
+  localStorage.setItem("smarttech_chats", JSON.stringify(all));
+  localStorage.setItem("smarttech_current_chat", currentChatId);
+}
+
+function startNewChat() {
+  currentChatId = "chat_" + Date.now();
+  messages = [];
+  localStorage.setItem("smarttech_current_chat", currentChatId);
+  document.getElementById("chatBox").innerHTML = "";
+  addMessage("ai", "Hello! How can I help you today?");
+}
+
+function copyText(btn) {
+  let text = btn.closest(".bubble").childNodes[0].textContent || "";
+  navigator.clipboard.writeText(text);
+  btn.textContent = "✅ Copied";
+  setTimeout(() => btn.textContent = "📋 Copy", 1500);
+}
+function makeImage(btn) {
+  let text = btn.closest(".bubble").childNodes[0].textContent || "";
+  document.getElementById("userInput").value = "Create image of " + text.slice(0, 80);
+  sendMessage();
+}
+function makeDoc(btn) {
+  let text = btn.closest(".bubble").childNodes[0].textContent || "";
+  document.getElementById("userInput").value = "Create Word document about " + text.slice(0, 80);
+  sendMessage();
+}
+function saveMsg(btn) {
+  let text = btn.closest(".bubble").childNodes[0].textContent || "";
+  let saved = JSON.parse(localStorage.getItem("smarttech_saved") || "[]");
+  saved.push(text);
+  localStorage.setItem("smarttech_saved", JSON.stringify(saved));
+  btn.textContent = "⭐ Saved";
+}
+function bookmarkMsg(btn) {
+  let text = btn.closest(".bubble").childNodes[0].textContent || "";
+  let bm = JSON.parse(localStorage.getItem("smarttech_bookmarks") || "[]");
+  bm.push(text);
+  localStorage.setItem("smarttech_bookmarks", JSON.stringify(bm));
+  btn.textContent = "🔖 Saved";
+}
+
+async function sendMessage() {
+  let input = document.getElementById("userInput");
+  let text = input.value.trim();
+  if (!text) return;
+  input.value = "";
+  addMessage("user", text);
+
+  let box = document.getElementById("chatBox");
+  let typingWrap = document.createElement("div");
+  typingWrap.className = "wrap ai";
+  typingWrap.id = "typingWrap";
+  typingWrap.innerHTML = `<div class="typing">•••</div>`;
+  box.appendChild(typingWrap);
+  box.scrollTop = box.scrollHeight;
+
+  // Get location for weather/time if allowed
+  let lat = null, lon = null;
+  try {
+    let pos = await new Promise((res, rej) => {
+      if (!navigator.geolocation) return rej();
+      navigator.geolocation.getCurrentPosition(p => res(p), () => rej(), { timeout: 2000 });
+    });
+    lat = pos.coords.latitude; lon = pos.coords.longitude;
+  } catch(e){}
+
+  try {
+    let res = await fetch("/api/chat", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ messages: messages, lang: currentLang, lat, lon, timezone: Intl.DateTimeFormat().resolvedOptions().timeZone })
+    });
+    let data = await res.json();
+    document.getElementById("typingWrap")?.remove();
+    addMessage("ai", data.reply || "Please try again.");
+  } catch(e){
+    document.getElementById("typingWrap")?.remove();
+    addMessage("ai", "Please try again.");
+  }
+}
+
+window.addEventListener("load", loadChat);
+</script>
 </body>
 </html>
