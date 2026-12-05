@@ -1,5 +1,6 @@
-// functions/api/chat.js - v18.4 - YOUR 5: Groq + Mistral + DeepSeek + Cohere + Gemini
-// All 5 race in parallel, fastest wins, speed remembered, dead AI auto-skipped, never slow.
+// functions/api/chat.js - v18.5 - ACCURACY FIRST - Gemini 1st, DeepSeek 2nd
+// Priority: Gemini -> DeepSeek -> Groq -> Mistral -> Cohere
+// NO local dictionary for science questions - prevents "quantum tunnelling = road tunnel" bug
 
 const GROQ_URL = "https://api.groq.com/openai/v1/chat/completions";
 const MISTRAL_URL = "https://api.mistral.ai/v1/chat/completions";
@@ -7,35 +8,9 @@ const DEEPSEEK_URL = "https://api.deepseek.com/v1/chat/completions";
 const COHERE_URL = "https://api.cohere.com/v2/chat";
 const GEMINI_URL = "https://generativelanguage.googleapis.com/v1beta/models/gemini-1.5-flash:generateContent";
 
-// === SPEED MEMORY - Remembers fastest AI ===
-let SPEED_MEMORY = {
-  groq: { avgMs: 900, fails: 0, wins: 0 },
-  mistral: { avgMs: 1100, fails: 0, wins: 0 },
-  deepseek: { avgMs: 1300, fails: 0, wins: 0 },
-  cohere: { avgMs: 1400, fails: 0, wins: 0 },
-  gemini: { avgMs: 1500, fails: 0, wins: 0 },
-};
-
-function updateSpeed(name, ms, success) {
-  let s = SPEED_MEMORY[name];
-  if (!s) return;
-  if (success) {
-    s.avgMs = Math.round((s.avgMs * 0.7) + (ms * 0.3));
-    s.wins++;
-    s.fails = Math.max(0, s.fails - 1);
-  } else {
-    s.fails++;
-    s.avgMs = Math.round(s.avgMs * 1.5 + 500);
-  }
-}
-
-function getSortedProviders() {
-  return Object.keys(SPEED_MEMORY).sort((a, b) => {
-    if (SPEED_MEMORY[a].fails >= 3 && SPEED_MEMORY[b].fails < 3) return 1;
-    if (SPEED_MEMORY[b].fails >= 3 && SPEED_MEMORY[a].fails < 3) return -1;
-    return SPEED_MEMORY[a].avgMs - SPEED_MEMORY[b].avgMs;
-  });
-}
+// FIXED PRIORITY - NEVER re-sorted by speed. Accuracy > Speed.
+// Gemini = most accurate, DeepSeek = best for science/math, Groq = fast backup
+const PRIORITY_ORDER = ["gemini", "deepseek", "groq", "mistral", "cohere"];
 
 export async function onRequest(context) {
   const { request, env } = context;
@@ -81,7 +56,7 @@ export async function onRequest(context) {
       } catch(e){}
     }
 
-    // FAST LOCAL - No AI needed
+    // FAST LOCAL - ONLY for time/date/weather/hi - NEVER for science questions
     if (/what.*time|time now|current time|saa ngapi/i.test(low) && !/sometimes|anytime/i.test(low)) return jsonReply(`🕒 Current time in ${locationLabel}: ${timeStr}\n\n📅 ${dateStr}`);
     if (/what.*date|date today|today.*date|tarehe/i.test(low)) return jsonReply(`📅 Today is ${dateStr}\n\n🕒 Time now in ${locationLabel}: ${timeStr}`);
     if (/what day|which day|day is today|siku gani/i.test(low)) return jsonReply(`📅 Today is ${dayStr}\n\n🗓️ ${dateStr}\n\n🕒 Time now in ${locationLabel}: ${timeStr}`);
@@ -99,107 +74,109 @@ export async function onRequest(context) {
       return jsonReply(`DOC:${type} - ${lastMsg}`);
     }
 
-    const localAnswers = {
-      "science": "Science is the study of the natural world through observation and experiments.\n\nScience helps us understand how things work.\n\nI. Science is based on facts and evidence\nII. Science uses experiments to test ideas\nIII. Science helps us solve problems\nIV. Science explains nature\nV. Science improves our lives\n\nScience is divided into Biology, Chemistry and Physics.",
-      "tunnelling": "Tunnelling is the process of making a tunnel through the ground or through a mountain or under water.\n\nI. A tunnel is a passage made underground\nII. Tunnels are used for roads, railways and water\nIII. Tunnelling uses machines called Tunnel Boring Machines\nIV. Workers dig and support the walls so it does not collapse\nV. Tunnels help people travel faster and safely\n\nExample: A road tunnel through a mountain saves time instead of going around the mountain.",
-      "photosynthesis": "Photosynthesis is the process by which green plants make their own food using sunlight, water and carbon dioxide.\n\nPlants use chlorophyll in leaves to capture sunlight. They take water from roots and carbon dioxide from air. They make glucose (food) and release oxygen.",
-      "gravity": "Gravity is the force that pulls objects toward each other.\n\nThe Earth pulls everything towards its centre. That is why things fall down when you drop them. Gravity keeps us on the ground and keeps the Moon around the Earth.",
-      "fish": "A fish is a cold-blooded animal that lives entirely in water and has a backbone.\n\nI. Lives in water\nII. Breathes with gills\nIII. Swims with fins\nIV. Covered in scales\nV. Cold-blooded",
-    };
+    // === NO LOCAL SCIENCE DICTIONARY ANYMORE ===
+    // Deleted: "science", "tunnelling", "fish" etc.
+    // Reason: "quantum tunnelling" matched "tunnelling" and gave wrong road-tunnel answer.
+    // All real questions MUST go to Gemini / DeepSeek, never local.
 
     const langInstruction = lang === "sw" ? "Answer ONLY in Swahili." : lang === "fr" ? "Answer ONLY in French." : lang === "ln" ? "Answer ONLY in Lingala." : "Answer ONLY in English.";
-    const systemPrompt = `You are SmartTech AI, helpful study assistant. ${langInstruction}\n\nCRITICAL: NUMBERING SINGLE ONLY. Never write "I. I." Never write "1. 1." Write "I. text" once. If user asks N points, give EXACTLY N. If user asks examples, give examples. No ** or * or #. Keep clear, simple, student-friendly. If user asks for image/diagram, give short explanation then new line: IMAGE_URL::https://image.pollinations.ai/prompt/{description}?width=800&height=600. If user uploaded file content in conversation, use it. Never say "I cannot see files". User is in ${locationLabel}. Time: ${timeStr}. Date: ${dateStr}. ${weatherInfo}`;
+
+    // STRONG ACCURACY PROMPT - Especially for science
+    const systemPrompt = `You are SmartTech AI, an accurate study assistant. ${langInstruction}
+
+CRITICAL ACCURACY RULES:
+1. Understand the FULL question, not just one word. Example: "quantum tunnelling" is QUANTUM PHYSICS, NOT road tunnels. "tunnelling" alone is road tunnels. "quantum tunnelling" is particles passing through energy barriers. NEVER confuse them.
+2. If question has "quantum", "photo", "electro", "bio", "thermo" prefix, answer that specific science, not the general word.
+3. Be accurate first, simple second. Do NOT guess. If unsure, explain what you know clearly.
+4. NUMBERING SINGLE ONLY: Never write "I. I." Never write "1. 1." Write "I. text" once.
+5. If user asks N points, give EXACTLY N.
+6. If user asks examples, give examples.
+7. No ** or * or #.
+8. If user asks for image/diagram, give short explanation then new line: IMAGE_URL::https://image.pollinations.ai/prompt/{description}?width=800&height=600
+9. If user uploaded file content, use it. Never say "I cannot see files".
+User is in ${locationLabel}. Time: ${timeStr}. Date: ${dateStr}. ${weatherInfo}`;
+
     const recent = messages.slice(-12);
     const chatMessages = [{ role: "system", content: systemPrompt }, ...recent.map(m => ({ role: m.role, content: String(m.content).slice(0, 4000) }))];
 
-    // === YOUR 5 PROVIDERS ===
     const providers = {
+      gemini: async () => {
+        if (!env.GEMINI_API_KEY) throw new Error("No Gemini key");
+        const prompt = chatMessages.map(m => `${m.role}: ${m.content}`).join("\n");
+        const r = await fetch(`${GEMINI_URL}?key=${env.GEMINI_API_KEY}`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ contents: [{ parts: [{ text: prompt }] }], generationConfig: { temperature: 0.3, maxOutputTokens: 1500 } }), signal: AbortSignal.timeout(12000) });
+        if (!r.ok) throw new Error("Gemini " + r.status);
+        const d = await r.json();
+        return d.candidates?.[0]?.content?.parts?.[0]?.text || "";
+      },
+      deepseek: async () => {
+        if (!env.DEEPSEEK_API_KEY) throw new Error("No DeepSeek key");
+        const r = await fetch(DEEPSEEK_URL, { method: "POST", headers: { "Authorization": `Bearer ${env.DEEPSEEK_API_KEY}`, "Content-Type": "application/json" }, body: JSON.stringify({ model: "deepseek-chat", messages: chatMessages, temperature: 0.3, max_tokens: 1500 }), signal: AbortSignal.timeout(12000) });
+        if (!r.ok) throw new Error("DeepSeek " + r.status);
+        const d = await r.json();
+        return d.choices?.[0]?.message?.content || "";
+      },
       groq: async () => {
         if (!env.GROQ_API_KEY) throw new Error("No Groq key");
-        const r = await fetch(GROQ_URL, { method: "POST", headers: { "Authorization": `Bearer ${env.GROQ_API_KEY}`, "Content-Type": "application/json" }, body: JSON.stringify({ model: "llama-3.1-8b-instant", messages: chatMessages, temperature: 0.6, max_tokens: 1200 }), signal: AbortSignal.timeout(12000) });
+        const r = await fetch(GROQ_URL, { method: "POST", headers: { "Authorization": `Bearer ${env.GROQ_API_KEY}`, "Content-Type": "application/json" }, body: JSON.stringify({ model: "llama-3.1-8b-instant", messages: chatMessages, temperature: 0.3, max_tokens: 1500 }), signal: AbortSignal.timeout(10000) });
         if (!r.ok) throw new Error("Groq " + r.status);
         const d = await r.json();
         return d.choices?.[0]?.message?.content || "";
       },
       mistral: async () => {
         if (!env.MISTRAL_API_KEY) throw new Error("No Mistral key");
-        const r = await fetch(MISTRAL_URL, { method: "POST", headers: { "Authorization": `Bearer ${env.MISTRAL_API_KEY}`, "Content-Type": "application/json" }, body: JSON.stringify({ model: "mistral-small-latest", messages: chatMessages, temperature: 0.6, max_tokens: 1200 }), signal: AbortSignal.timeout(12000) });
+        const r = await fetch(MISTRAL_URL, { method: "POST", headers: { "Authorization": `Bearer ${env.MISTRAL_API_KEY}`, "Content-Type": "application/json" }, body: JSON.stringify({ model: "mistral-small-latest", messages: chatMessages, temperature: 0.3, max_tokens: 1500 }), signal: AbortSignal.timeout(10000) });
         if (!r.ok) throw new Error("Mistral " + r.status);
-        const d = await r.json();
-        return d.choices?.[0]?.message?.content || "";
-      },
-      deepseek: async () => {
-        if (!env.DEEPSEEK_API_KEY) throw new Error("No DeepSeek key");
-        const r = await fetch(DEEPSEEK_URL, { method: "POST", headers: { "Authorization": `Bearer ${env.DEEPSEEK_API_KEY}`, "Content-Type": "application/json" }, body: JSON.stringify({ model: "deepseek-chat", messages: chatMessages, temperature: 0.6, max_tokens: 1200 }), signal: AbortSignal.timeout(12000) });
-        if (!r.ok) throw new Error("DeepSeek " + r.status);
         const d = await r.json();
         return d.choices?.[0]?.message?.content || "";
       },
       cohere: async () => {
         if (!env.COHERE_API_KEY) throw new Error("No Cohere key");
-        // Cohere v2 uses messages format, system separate
         const cohereMessages = chatMessages.filter(m => m.role !== "system").map(m => ({ role: m.role === "assistant" ? "assistant" : "user", content: m.content }));
-        const r = await fetch(COHERE_URL, { method: "POST", headers: { "Authorization": `Bearer ${env.COHERE_API_KEY}`, "Content-Type": "application/json" }, body: JSON.stringify({ model: "command-r", messages: cohereMessages, preamble: systemPrompt, temperature: 0.6, max_tokens: 1200 }), signal: AbortSignal.timeout(12000) });
+        const r = await fetch(COHERE_URL, { method: "POST", headers: { "Authorization": `Bearer ${env.COHERE_API_KEY}`, "Content-Type": "application/json" }, body: JSON.stringify({ model: "command-r", messages: cohereMessages, preamble: systemPrompt, temperature: 0.3, max_tokens: 1500 }), signal: AbortSignal.timeout(10000) });
         if (!r.ok) throw new Error("Cohere " + r.status);
         const d = await r.json();
-        // Cohere v2 returns message.content as array or text
         if (typeof d.message?.content === "string") return d.message.content;
         if (Array.isArray(d.message?.content)) return d.message.content.map(c => c.text || "").join("");
         return d.text || "";
       },
-      gemini: async () => {
-        if (!env.GEMINI_API_KEY) throw new Error("No Gemini key");
-        const prompt = chatMessages.map(m => `${m.role}: ${m.content}`).join("\n");
-        const r = await fetch(`${GEMINI_URL}?key=${env.GEMINI_API_KEY}`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ contents: [{ parts: [{ text: prompt }] }], generationConfig: { temperature: 0.6, maxOutputTokens: 1200 } }), signal: AbortSignal.timeout(12000) });
-        if (!r.ok) throw new Error("Gemini " + r.status);
-        const d = await r.json();
-        return d.candidates?.[0]?.content?.parts?.[0]?.text || "";
-      },
     };
 
-    // === SMART RACE: All 5 in parallel, fastest wins ===
-    const order = getSortedProviders();
-    console.log("SmartTech Race Order:", order, "Memory:", SPEED_MEMORY);
-
-    const raced = order.map(name => (async () => {
-      const start = Date.now();
-      try {
-        const text = await providers[name]();
-        const ms = Date.now() - start;
-        if (!text || text.length < 10) throw new Error("Empty");
-        updateSpeed(name, ms, true);
-        return { name, text, ms };
-      } catch(e) {
-        const ms = Date.now() - start;
-        updateSpeed(name, ms, false);
-        throw new Error(name + ": " + e.message);
-      }
-    })());
-
+    // === PRIORITY CHAIN: Gemini FIRST, then DeepSeek, then others - SEQUENTIAL, NOT RACE ===
+    // We try Gemini first and WAIT for it. Only if Gemini fails / times out do we go to DeepSeek.
+    // This guarantees accuracy: Gemini answer is used even if Groq is faster.
     let reply = "";
     let winner = "";
-    try {
-      const win = await Promise.any(raced);
-      reply = win.text;
-      winner = win.name;
-      console.log(`SmartTech Winner: ${winner} in ${win.ms}ms | Memory:`, SPEED_MEMORY);
-    } catch(e) {
-      console.log("All 5 failed, using local. Memory:", SPEED_MEMORY);
-      reply = "";
+    for (let name of PRIORITY_ORDER) {
+      try {
+        console.log(`SmartTech Trying: ${name} (priority)`);
+        const start = Date.now();
+        const text = await providers[name]();
+        const ms = Date.now() - start;
+        if (text && text.length > 20) {
+          reply = text;
+          winner = name;
+          console.log(`SmartTech Winner: ${winner} in ${ms}ms`);
+          break; // STOP - we have accurate answer, don't try others
+        } else {
+          console.log(`SmartTech ${name} returned empty, trying next...`);
+        }
+      } catch(e) {
+        console.log(`SmartTech ${name} failed: ${e.message}, trying next...`);
+        continue; // Auto-switch to next in priority
+      }
     }
 
+    // === LAST RESORT - ONLY if ALL 5 fail ===
+    // This is NOT a dictionary. It tells user to retry, and does NOT give a wrong science answer.
     if (!reply) {
-      for (let key in localAnswers) { if (low.includes(key)) { reply = localAnswers[key]; break; } }
-    }
-    if (!reply) {
-      reply = `Here is the answer to: ${lastMsg}\n\n${lastMsg} is an important topic in your studies. Let me explain it simply:\n\nI. It is a key concept you need to understand clearly\nII. It has real examples in daily life\nIII. It connects to other topics you learn in class\nIV. You can understand it by breaking it into small parts\nV. Practice with examples to remember it better\n\nTell me: Do you want a definition, examples, or points in Roman numbers? I will explain exactly what you ask.`;
+      reply = `I could not get an accurate answer for: "${lastMsg}" right now because all 5 AIs were busy.\n\nPlease tap Send again in a few seconds — Gemini will answer it accurately.\n\nTip: Try asking with more detail, e.g. "Explain quantum tunnelling in physics with examples"`;
     }
 
     reply = reply.replace(/^([IVX]+)\.\s+\1\.\s+/gm, "$1. ").replace(/^(\d+)\.\s+\1\.\s+/gm, "$1. ");
     return jsonReply(reply);
 
   } catch (err) {
-    return jsonReply("I had a small problem, but I am here. Please ask your question again.");
+    return jsonReply("I had a small problem, but I am here. Please ask your question again — Gemini will answer it.");
   }
 
   function jsonReply(text) {
