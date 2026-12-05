@@ -1,102 +1,76 @@
-// functions/api/chat.js - v18.9 - FULL FILE - CORRECTED
-// RESEARCH FIRST, SUMMARIZE, SOURCES HIDDEN UNLESS USER ASKS
-// Priority: Gemini 1st, DeepSeek 2nd, then Groq, Mistral, Cohere (parallel, first good wins)
-// User NEVER sees backend names. Sources only on request, in APA / MLA / Harvard / any format user asks.
+// functions/api/chat.js - v19.0 - DIRECT + CONTINUOUS
+// Direct: Short, accurate, no noise. Continuous: Follow-ups stay on same topic.
+// Sources hidden unless user asks. Backend names never shown.
 
 const GROQ_URL = "https://api.groq.com/openai/v1/chat/completions";
 const MISTRAL_URL = "https://api.mistral.ai/v1/chat/completions";
 const DEEPSEEK_URL = "https://api.deepseek.com/v1/chat/completions";
 const COHERE_URL = "https://api.cohere.com/v2/chat";
 const GEMINI_URL = "https://generativelanguage.googleapis.com/v1beta/models/gemini-1.5-flash:generateContent";
-
 const PRIORITY = { gemini: 0, deepseek: 1, groq: 2, mistral: 3, cohere: 4 };
 
-// Typo correction
 function fixTypos(q) {
   let s = q.toLowerCase();
-  const fixes = {
-    "mater": "matter", "matters": "matter", "scince": "science", "sciense": "science",
-    "explan": "explain", "explian": "explain", "photosyntesis": "photosynthesis",
-    "hydrocephlus": "hydrocephalus", "tunneling": "tunnelling", "gravty": "gravity",
-    "chemestry": "chemistry", "biolgy": "biology", "physcs": "physics",
-    "what is mater": "what is matter", "explain the science": "explain science",
-  };
-  for (let k in fixes) { if (s.includes(k)) s = s.replaceAll(k, fixes[k]); }
-  // Return with original capitalisation preserved for display, but fixed words
+  const fixes = { "mater": "matter", "matters": "matter", "scince": "science", "sciense": "science", "explan": "explain", "explian": "explain", "photosyntesis": "photosynthesis", "hydrocephlus": "hydrocephalus", "tunneling": "tunnelling", "gravty": "gravity", "chemestry": "chemistry", "biolgy": "biology", "physcs": "physics", "what is mater": "what is matter", "explain the science": "explain science" };
+  for (let k in fixes) if (s.includes(k)) s = s.replaceAll(k, fixes[k]);
   return s;
 }
 
-// Detect if user WANTS references
-function wantsReferences(lowQ) {
-  return /reference|bibliography|citation|cite|sources?|apa|mla|harvard|chicago|vancouver|give.*source|show.*source|where.*(get|from)/i.test(lowQ);
+// Is this a FOLLOW-UP? -> Use previous topic, do NOT search new topic
+function isFollowUp(lowQ) {
+  return /^(give|show|tell|explain|make|summar|short|brief|more|again|continue|and|also|what about|in points|in roman|examples?|definition|meaning|causes?|symptoms?|types?|why|how)/i.test(lowQ) && lowQ.split(" ").length <= 8 && !/what is (?!.*(it|that|this|them)).+/i.test(lowQ) || /^(summarized?|summarised?|summarize|summarise|short definition|brief definition|give.*definition|give.*summary|explain more|more detail|in points|give examples?|in roman numbers?)$/i.test(lowQ) || lowQ === "give summarized definition" || lowQ === "summarize" || lowQ === "explain more" || lowQ === "in points" || lowQ === "give examples";
 }
 
-// Detect which format user wants
+// Get last real topic from conversation history (last user question that was NOT a follow-up)
+function getLastTopic(messages) {
+  for (let i = messages.length - 2; i >= 0; i--) {
+    let c = String(messages[i]?.content || "").toLowerCase().trim();
+    if (!c || c.length < 3) continue;
+    if (isFollowUp(c)) continue;
+    // Strip "what is", "explain", etc to get topic
+    let topic = c.replace(/^(what is|what are|explain|define|describe|tell me about|give me.*about)\s+/i, "").replace(/[?!.]+$/g, "").trim();
+    if (topic.length > 2) return topic;
+  }
+  return "";
+}
+
+function wantsReferences(lowQ) { return /reference|bibliography|citation|cite|sources?|apa|mla|harvard|chicago|vancouver|give.*source|show.*source/i.test(lowQ); }
 function getCitationFormat(lowQ) {
   if (/apa/i.test(lowQ)) return "APA";
   if (/mla/i.test(lowQ)) return "MLA";
   if (/harvard/i.test(lowQ)) return "HARVARD";
   if (/chicago/i.test(lowQ)) return "CHICAGO";
   if (/vancouver/i.test(lowQ)) return "VANCOUVER";
-  return "APA"; // Default if they say "references" without format
+  return "APA";
 }
-
-// Format sources in requested style
 function formatReferences(sources, format, query) {
   if (!sources || sources.length === 0) return "";
   let lines = [];
-  if (format === "APA") {
-    lines = sources.map(s => {
-      let author = s.authors || "Wikipedia contributors";
-      let year = s.year || new Date().getFullYear();
-      let title = s.title || query;
-      // APA: Author, A. (Year). Title. Source. URL
-      return `${author}. (${year}). ${title}. ${s.name}. ${s.url}`;
-    });
-    return `\n\nReferences (APA 7th Edition):\n${lines.map((l, i) => `${i+1}. ${l}`).join("\n")}`;
-  }
-  if (format === "MLA") {
-    lines = sources.map(s => {
-      let author = s.authors || "Wikipedia contributors";
-      let title = s.title || query;
-      return `"${title}." ${s.name}, ${s.year || new Date().getFullYear()}, ${s.url}.`;
-    });
-    return `\n\nWorks Cited (MLA 9th Edition):\n${lines.map((l, i) => `${i+1}. ${l}`).join("\n")}`;
-  }
-  if (format === "HARVARD") {
-    lines = sources.map(s => {
-      let author = s.authors || "Wikipedia contributors";
-      return `${author} (${s.year || new Date().getFullYear()}) ${s.title || query}. Available at: ${s.url}.`;
-    });
-    return `\n\nReferences (Harvard):\n${lines.map((l, i) => `${i+1}. ${l}`).join("\n")}`;
-  }
-  if (format === "CHICAGO") {
-    lines = sources.map(s => {
-      return `${s.authors || "Wikipedia contributors"}. "${s.title || query}." ${s.name}. ${s.year || new Date().getFullYear()}. ${s.url}.`;
-    });
-    return `\n\nBibliography (Chicago):\n${lines.map((l, i) => `${i+1}. ${l}`).join("\n")}`;
-  }
-  if (format === "VANCOUVER") {
-    lines = sources.map(s => {
-      return `${s.authors || "Wikipedia contributors"}. ${s.title || query}. ${s.name}. ${s.year || new Date().getFullYear()}. Available from: ${s.url}`;
-    });
-    return `\n\nReferences (Vancouver):\n${lines.map((l, i) => `${i+1}. ${l}`).join("\n")}`;
-  }
-  return "";
+  if (format === "APA") lines = sources.map(s => `${s.authors || "Wikipedia contributors"}. (${s.year || new Date().getFullYear()}). ${s.title || query}. ${s.name}. ${s.url}`);
+  else if (format === "MLA") lines = sources.map(s => `"${s.title || query}." ${s.name}, ${s.year || new Date().getFullYear()}, ${s.url}.`);
+  else if (format === "HARVARD") lines = sources.map(s => `${s.authors || "Wikipedia contributors"} (${s.year || new Date().getFullYear()}) ${s.title || query}. Available at: ${s.url}.`);
+  else if (format === "CHICAGO") lines = sources.map(s => `${s.authors || "Wikipedia contributors"}. "${s.title || query}." ${s.name}. ${s.year || new Date().getFullYear()}. ${s.url}.`);
+  else lines = sources.map(s => `${s.authors || "Wikipedia contributors"}. ${s.title || query}. ${s.name}. ${s.year || new Date().getFullYear()}. Available from: ${s.url}`);
+  let label = format === "MLA" ? "Works Cited (MLA 9th Edition)" : format === "HARVARD" ? "References (Harvard)" : format === "CHICAGO" ? "Bibliography (Chicago)" : format === "VANCOUVER" ? "References (Vancouver)" : "References (APA 7th Edition)";
+  return `\n\n${label}:\n${lines.map((l,i) => `${i+1}. ${l}`).join("\n")}`;
 }
 
-// Research - Wikipedia + OpenAlex (journals) + Crossref
-async function doResearch(query, originalLow) {
-  // If user asks for references, strip reference words to get real topic
-  let cleanQuery = query.replace(/give.*reference|references|in apa|in mla|in harvard|in chicago|apa|mla|harvard|bibliography|citation|sources?/gi, "").replace(/[?!.]+$/g, "").trim();
-  if (!cleanQuery) cleanQuery = query;
-  let searchQuery = cleanQuery.replace(/^(what is|what are|explain|define|describe|tell me about|give me.*about)\s+/i, "").trim() || cleanQuery;
+// Research - with relevance filter, throws away irrelevant papers like SCOTUS law paper for "matter"
+async function doResearch(searchQuery) {
   const encoded = encodeURIComponent(searchQuery);
   let sources = [];
   let researchText = "";
-
+  // Keywords for relevance check
+  let keywords = searchQuery.toLowerCase().split(/\s+/).filter(w => w.length > 3);
+  function isRelevant(title, text) {
+    if (!title) return false;
+    let t = (title + " " + (text||"")).toLowerCase();
+    // At least one keyword must appear in title/text, OR it's Wikipedia exact match
+    if (t.includes(searchQuery.toLowerCase())) return true;
+    let matches = keywords.filter(k => t.includes(k)).length;
+    return matches >= 1;
+  }
   const results = await Promise.allSettled([
-    // Wikipedia exact + search fallback
     (async () => {
       try {
         let r = await fetch(`https://en.wikipedia.org/api/rest_v1/page/summary/${encoded}`, { signal: AbortSignal.timeout(4000), headers: { "User-Agent": "SmartTechAI/1.0" } });
@@ -109,6 +83,8 @@ async function doResearch(query, originalLow) {
           const d2 = await r2.json();
           if (d2.query?.search?.[0]) {
             let title = d2.query.search[0].title;
+            // Relevance: Wikipedia search title must contain a keyword
+            if (!isRelevant(title, "")) return null;
             let r3 = await fetch(`https://en.wikipedia.org/api/rest_v1/page/summary/${encodeURIComponent(title)}`, { signal: AbortSignal.timeout(4000) });
             if (r3.ok) {
               const d3 = await r3.json();
@@ -119,59 +95,42 @@ async function doResearch(query, originalLow) {
         return null;
       } catch(e){ return null; }
     })(),
-    // OpenAlex - Oxford, Harvard, Nature, Lancet, etc
     (async () => {
       try {
-        const r = await fetch(`https://api.openalex.org/works?search=${encoded}&per-page=3&select=title,doi,publication_year,authorships,primary_location,cited_by_count,abstract_inverted_index`, { signal: AbortSignal.timeout(5000) });
+        const r = await fetch(`https://api.openalex.org/works?search=${encoded}&per-page=5&select=title,doi,publication_year,authorships,primary_location,cited_by_count,abstract_inverted_index`, { signal: AbortSignal.timeout(5000) });
         if (!r.ok) return null;
         const d = await r.json();
         if (!d.results?.length) return null;
-        return d.results.slice(0,2).map(w => {
+        // FILTER: Only keep papers where title contains topic keyword. This kills SCOTUS law paper for "matter"
+        let filtered = d.results.filter(w => isRelevant(w.title, ""));
+        if (filtered.length === 0) return null;
+        return filtered.slice(0,2).map(w => {
           let words = [];
           if (w.abstract_inverted_index) for (let word in w.abstract_inverted_index) for (let pos of w.abstract_inverted_index[word]) words[pos] = word;
           let authors = (w.authorships||[]).slice(0,3).map(a => a.author?.display_name).filter(Boolean).join(", ");
-          return { name: `${w.primary_location?.source?.display_name || "Academic Journal"}`, title: w.title, text: words.join(" ").slice(0,600), url: w.doi ? `https://doi.org/${w.doi}` : "", authors: authors || "Unknown", year: w.publication_year || new Date().getFullYear() };
-        });
-      } catch(e){ return null; }
-    })(),
-    // Crossref - Books / Papers
-    (async () => {
-      try {
-        const r = await fetch(`https://api.crossref.org/works?query=${encoded}&rows=2&select=title,author,published,DOI,container-title,URL,abstract`, { signal: AbortSignal.timeout(5000) });
-        if (!r.ok) return null;
-        const d = await r.json();
-        if (!d.message?.items) return null;
-        return d.message.items.map(item => {
-          let title = Array.isArray(item.title) ? item.title[0] : item.title;
-          let authors = (item.author||[]).slice(0,3).map(a => `${a.given||""} ${a.family||""}`.trim()).join(", ");
-          let journal = Array.isArray(item["container-title"]) ? item["container-title"][0] : "Crossref";
-          let year = item.published?.["date-parts"]?.[0]?.[0] || new Date().getFullYear();
-          return { name: journal, title, text: (item.abstract||"").replace(/<[^>]+>/g,"").slice(0,500), url: item.URL || (item.DOI ? `https://doi.org/${item.DOI}` : ""), authors: authors || "Unknown", year };
+          return { name: `${w.primary_location?.source?.display_name || "Academic Journal"}`, title: w.title, text: words.join(" ").slice(0,500), url: w.doi ? `https://doi.org/${w.doi}` : "", authors: authors || "Unknown", year: w.publication_year || new Date().getFullYear() };
         });
       } catch(e){ return null; }
     })(),
   ]);
-
   for (let res of results) {
     if (res.status === "fulfilled" && res.value) {
       if (Array.isArray(res.value)) sources.push(...res.value);
       else sources.push(res.value);
     }
   }
-  if (sources.length > 0) {
-    researchText = sources.slice(0,4).map((s,i) => `[SOURCE ${i+1} - ${s.name} - ${s.title}]\n${s.text}`).join("\n\n");
-  }
-  return { researchText, sources: sources.slice(0,5) };
+  if (sources.length > 0) researchText = sources.slice(0,3).map((s,i) => `[SOURCE ${i+1} - ${s.name} - ${s.title}]\n${s.text}`).join("\n\n");
+  return { researchText, sources: sources.slice(0,3) };
 }
 
 function getKnowledge(lowQ) {
-  if (lowQ.includes("matter")) return "Matter is anything that has mass and takes up space. Everything around you — air, water, stones, your body — is made of matter.\n\nI. Matter has mass and volume\nII. Matter is made of tiny particles called atoms\nIII. Matter exists in 3 main states: solid, liquid, and gas\nIV. Solids have fixed shape, liquids flow, gases spread out\nV. Matter can change state: ice melts to water, water boils to steam\n\nExample: Water is matter. As ice it is solid, as water it is liquid, as steam it is gas — but it is still matter.";
-  if (lowQ.includes("science")) return "Science is the study of the natural world through observation and experiments.\n\nScience helps us understand how things work.\n\nI. Science is based on facts and evidence\nII. Science uses experiments to test ideas\nIII. Science helps us solve problems\nIV. Science explains nature\nV. Science improves our lives\n\nScience is divided into Biology (living things), Chemistry (matter), and Physics (energy and forces).";
-  if (lowQ.includes("quantum") && lowQ.includes("tunnell")) return "Quantum tunnelling is a phenomenon in quantum physics where a particle passes through an energy barrier even though it does not have enough energy to go over it.\n\nIn classical physics, a ball cannot go through a wall. In quantum physics, a tiny particle like an electron can sometimes go through a barrier, as if it tunnels through it.\n\nI. It happens because particles behave like waves\nII. The particle has a small chance to be found on the other side\nIII. It is more likely when the barrier is thin\nIV. It is used in tunnel diodes and scanning microscopes\nV. It also explains how the Sun produces energy";
-  if (lowQ.includes("hydrocephalus")) return "Hydrocephalus is a condition where too much fluid builds up inside the brain.\n\nThe brain has fluid called cerebrospinal fluid that protects it. Normally this fluid flows and drains away. In hydrocephalus, it cannot drain properly, so it builds up and puts pressure on the brain.\n\nI. Caused by blocked drainage or too much fluid production\nII. In babies: large head, bulging soft spot, vomiting, sleepiness\nIII. In older children and adults: headache, blurred vision, difficulty walking, confusion\nIV. Diagnosed with brain scans like CT or MRI\nV. Treatment is usually surgery to drain fluid with a shunt";
-  if (lowQ === "what is tunnelling" || lowQ === "tunnelling") return "Tunnelling is the process of making a tunnel through the ground, through a mountain, or under water.\n\nI. A tunnel is a passage made underground\nII. Tunnels are used for roads, railways, and water\nIII. Tunnelling uses machines called Tunnel Boring Machines\nIV. Workers dig and support walls so it does not collapse\nV. Tunnels help people travel faster and safely";
-  if (lowQ.includes("photosynthesis")) return "Photosynthesis is the process by which green plants make their own food using sunlight, water, and carbon dioxide.\n\nPlants use chlorophyll in leaves to capture sunlight. They take water from roots and carbon dioxide from air. They make glucose (food) and release oxygen.";
-  if (lowQ.includes("gravity")) return "Gravity is the force that pulls objects toward each other.\n\nThe Earth pulls everything towards its centre. That is why things fall down when you drop them. Gravity keeps us on the ground and keeps the Moon around the Earth.";
+  if (lowQ.includes("matter")) return "Matter is anything that has mass and takes up space. It is made of atoms and exists as solid, liquid, or gas.";
+  if (lowQ.includes("science")) return "Science is the study of the natural world through observation and experiments.";
+  if (lowQ.includes("quantum") && lowQ.includes("tunnell")) return "Quantum tunnelling is when a particle passes through an energy barrier it does not have enough energy to go over, because particles behave like waves.";
+  if (lowQ.includes("hydrocephalus")) return "Hydrocephalus is a condition where too much cerebrospinal fluid builds up inside the brain, increasing pressure.";
+  if (lowQ === "what is tunnelling" || lowQ === "tunnelling") return "Tunnelling is making a tunnel through ground, a mountain, or under water for roads, railways, or water.";
+  if (lowQ.includes("photosynthesis")) return "Photosynthesis is how green plants make food using sunlight, water, and carbon dioxide, and release oxygen.";
+  if (lowQ.includes("gravity")) return "Gravity is the force that pulls objects toward each other. Earth's gravity pulls everything toward its centre.";
   return null;
 }
 
@@ -216,14 +175,14 @@ export async function onRequest(context) {
       } catch(e){}
     }
 
-    if (/what.*time|time now|current time|saa ngapi/i.test(low) && !/sometimes|anytime/i.test(low)) return jsonReply(`🕒 Current time in ${locationLabel}: ${timeStr}\n\n📅 ${dateStr}`);
-    if (/what.*date|date today|today.*date|tarehe/i.test(low)) return jsonReply(`📅 Today is ${dateStr}\n\n🕒 Time now in ${locationLabel}: ${timeStr}`);
-    if (/what day|which day|day is today|siku gani/i.test(low)) return jsonReply(`📅 Today is ${dayStr}\n\n🗓️ ${dateStr}\n\n🕒 Time now in ${locationLabel}: ${timeStr}`);
+    if (/what.*time|time now|current time|saa ngapi/i.test(low) && !/sometimes|anytime/i.test(low)) return jsonReply(`🕒 ${timeStr} in ${locationLabel}\n📅 ${dateStr}`);
+    if (/what.*date|date today|today.*date|tarehe/i.test(low)) return jsonReply(`📅 ${dateStr}\n🕒 ${timeStr} in ${locationLabel}`);
+    if (/what day|which day|day is today|siku gani/i.test(low)) return jsonReply(`📅 ${dayStr}\n🗓️ ${dateStr}`);
     if (/weather|will it rain|hali ya hewa|forecast/i.test(low)) {
-      if (weatherInfo) return jsonReply(`🌤️ Weather in ${locationLabel}\n\n${weatherInfo}`);
-      return jsonReply(`I could not fetch weather for ${locationLabel} right now. Please check again in a moment.`);
+      if (weatherInfo) return jsonReply(`🌤️ Weather in ${locationLabel}\n${weatherInfo}`);
+      return jsonReply(`I could not fetch weather for ${locationLabel} right now.`);
     }
-    if (["hi","hello","hey","hi!","hello!","hey!","habari","bonjour","mbote"].includes(low)) return jsonReply("Hello! I am SmartTech AI. I am here to help you with your homework, explain difficult topics step-by-step, or answer any questions you have about your studies. How can I help you today?");
+    if (["hi","hello","hey","hi!","hello!","hey!","habari","bonjour","mbote"].includes(low)) return jsonReply("Hello! I am SmartTech AI. How can I help you today?");
     if (/create image|generate image|make.*image|image of|picture of|diagram of/i.test(low)) {
       let topic = lastMsg.replace(/create|generate|make|show|image|picture|diagram|of/gi,"").trim() || lastMsg;
       return jsonReply(`IMAGE:${topic}`);
@@ -233,31 +192,54 @@ export async function onRequest(context) {
       return jsonReply(`DOC:${type} - ${lastMsg}`);
     }
 
-    // Check if user wants references
+    // === CONTINUOUS CHAT LOGIC ===
+    const followUp = isFollowUp(low);
+    const lastTopic = getLastTopic(messages);
+    // Effective topic: if follow-up, use last topic. If new question, use current question.
+    let effectiveTopic = lastTopic;
+    if (!followUp) {
+      effectiveTopic = lastMsg.replace(/^(what is|what are|explain|define|describe|tell me about|give me.*about)\s+/i, "").replace(/[?!.]+$/g, "").trim() || lastMsg;
+    }
+    // If user asks for references for a topic, keep that topic
     const userWantsRefs = wantsReferences(low);
     const citationFormat = getCitationFormat(low);
 
-    // Research - always do it in background, even if user only wants refs, we need sources
+    // Research ONLY if new topic, NOT for follow-ups (follow-up uses conversation history)
+    // For "give summarized definition" -> NO new research, use previous Matter research from history
     let research = { researchText: "", sources: [] };
-    try { research = await Promise.race([doResearch(lastMsg, low), new Promise(r => setTimeout(() => r({ researchText: "", sources: [] }), 4500))]); } catch(e){}
+    if (!followUp && effectiveTopic.length > 2) {
+      try { research = await Promise.race([doResearch(effectiveTopic), new Promise(r => setTimeout(() => r({ researchText: "", sources: [] }), 4000))]); } catch(e){}
+    } else if (followUp && lastTopic) {
+      // For follow-up, research the LAST topic (not the follow-up words) - so "give summarized definition" researches "matter"
+      try { research = await Promise.race([doResearch(lastTopic), new Promise(r => setTimeout(() => r({ researchText: "", sources: [] }), 4000))]); } catch(e){}
+    }
 
     const langInstruction = lang === "sw" ? "Answer ONLY in Swahili." : lang === "fr" ? "Answer ONLY in French." : lang === "ln" ? "Answer ONLY in Lingala." : "Answer ONLY in English.";
 
-    const systemPrompt = `You are SmartTech AI, accurate research-based assistant. ${langInstruction}
+    // === DIRECT STYLE PROMPT - NO NOISE ===
+    const systemPrompt = `You are SmartTech AI. ${langInstruction}
 
-RULES:
-1. Use RESEARCH below if provided, do not guess. Summarize research in clear, simple, student-friendly language.
-2. Understand FULL question. "quantum tunnelling" = quantum physics, NOT road tunnels. "tunnelling" alone = road tunnels.
-3. You are SmartTech AI ONLY. NEVER mention Gemini, DeepSeek, Groq, Mistral, Cohere, or any AI name.
-4. NUMBERING SINGLE ONLY: Never "I. I." Never "1. 1."
-5. If user asks N points, give EXACTLY N.
-6. No ** or * or #.
-7. DO NOT include Sources / References / Bibliography in your answer unless the user explicitly asked for them. The system will add them separately if needed. Your answer should be clean, just the explanation.
-8. If user asks for image/diagram, short explanation then new line: IMAGE_URL::https://image.pollinations.ai/prompt/{description}?width=800&height=600
-9. Never say "I cannot see files".
+DIRECT & ACCURATE RULES - FOLLOW STRICTLY:
+1. BE DIRECT. Answer the exact question, nothing extra.
+2. LENGTH: Default = SHORT. Definition = 1-2 sentences max. Explanation = 3-5 sentences max. ONLY go longer if user explicitly asks "in points", "10 points", "explain in detail", "examples".
+3. NO FILLER. NEVER end with "Would you like me to explain more?", "Tell me if you want...", "Would you like examples?", "Let me know...". Just stop after answer.
+4. NO NOISE. No intro like "Great question!" No "Here is a clear explanation". Just answer.
+5. CONTINUOUS CHAT: This is ONE continuous conversation. User may ask follow-ups like "summarize", "in points", "examples", "explain more" - they refer to PREVIOUS topic: "${lastTopic || effectiveTopic}". Do NOT treat follow-up as new topic. Use conversation history.
+6. If user says "give summarized definition" after Matter, answer: "Matter is..." in 1 sentence. Do NOT search for "give summarized definition" as a topic.
+7. If user says "in points" / "give 5 points", give EXACTLY that many points, each 1 short line. No intro, no outro.
+8. If user says "examples", give 2-3 short examples only.
+9. ACCURACY: Use RESEARCH below if provided. Do not invent numbers/dates. "quantum tunnelling" = quantum physics, NOT road tunnels. "tunnelling" alone = road tunnels.
+10. You are SmartTech AI ONLY. NEVER mention Gemini, DeepSeek, Groq, Mistral, Cohere.
+11. NUMBERING SINGLE ONLY: Never "I. I."
+12. No ** or * or #.
+13. DO NOT add Sources/References unless user asked. System adds them.
+14. If image/diagram: short explanation then new line: IMAGE_URL::https://image.pollinations.ai/prompt/{description}?width=800&height=600
 User in ${locationLabel}. Time: ${timeStr}. Date: ${dateStr}. ${weatherInfo}
 
-${research.researchText ? `=== RESEARCH (TRUSTED - Wikipedia, Journals, Books) ===\n${research.researchText}\n=== END RESEARCH ===\nSummarize this research to answer accurately. Do NOT add sources list.` : `=== NO RESEARCH - Answer from reliable general knowledge, do not invent numbers/dates. Do NOT add sources list. ===`}`;
+${research.researchText ? `=== RESEARCH FOR "${effectiveTopic}" (TRUSTED) ===\n${research.researchText}\n=== END RESEARCH ===\nSummarize ONLY what is needed for the user's CURRENT question. Keep it short.` : `=== NO RESEARCH - Answer from reliable knowledge, short, do not invent. ===`}
+
+CONVERSATION SO FAR (use for follow-ups):
+${messages.slice(-8).map(m => `${m.role}: ${String(m.content).slice(0,500)}`).join("\n")}`;
 
     const recent = messages.slice(-12);
     const chatMessages = [{ role: "system", content: systemPrompt }, ...recent.map(m => ({ role: m.role, content: String(m.content).slice(0, 4000) }))];
@@ -266,28 +248,28 @@ ${research.researchText ? `=== RESEARCH (TRUSTED - Wikipedia, Journals, Books) =
       gemini: async () => {
         if (!env.GEMINI_API_KEY) throw new Error("No key");
         const prompt = chatMessages.map(m => `${m.role}: ${m.content}`).join("\n");
-        const r = await fetch(`${GEMINI_URL}?key=${env.GEMINI_API_KEY}`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ contents: [{ parts: [{ text: prompt }] }], generationConfig: { temperature: 0.2, maxOutputTokens: 1500 } }), signal: AbortSignal.timeout(8000) });
+        const r = await fetch(`${GEMINI_URL}?key=${env.GEMINI_API_KEY}`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ contents: [{ parts: [{ text: prompt }] }], generationConfig: { temperature: 0.2, maxOutputTokens: 800 } }), signal: AbortSignal.timeout(8000) });
         if (!r.ok) throw new Error("Status " + r.status);
         const d = await r.json();
         return d.candidates?.[0]?.content?.parts?.[0]?.text || "";
       },
       deepseek: async () => {
         if (!env.DEEPSEEK_API_KEY) throw new Error("No key");
-        const r = await fetch(DEEPSEEK_URL, { method: "POST", headers: { "Authorization": `Bearer ${env.DEEPSEEK_API_KEY}`, "Content-Type": "application/json" }, body: JSON.stringify({ model: "deepseek-chat", messages: chatMessages, temperature: 0.2, max_tokens: 1500 }), signal: AbortSignal.timeout(8000) });
+        const r = await fetch(DEEPSEEK_URL, { method: "POST", headers: { "Authorization": `Bearer ${env.DEEPSEEK_API_KEY}`, "Content-Type": "application/json" }, body: JSON.stringify({ model: "deepseek-chat", messages: chatMessages, temperature: 0.2, max_tokens: 800 }), signal: AbortSignal.timeout(8000) });
         if (!r.ok) throw new Error("Status " + r.status);
         const d = await r.json();
         return d.choices?.[0]?.message?.content || "";
       },
       groq: async () => {
         if (!env.GROQ_API_KEY) throw new Error("No key");
-        const r = await fetch(GROQ_URL, { method: "POST", headers: { "Authorization": `Bearer ${env.GROQ_API_KEY}`, "Content-Type": "application/json" }, body: JSON.stringify({ model: "llama-3.1-8b-instant", messages: chatMessages, temperature: 0.2, max_tokens: 1500 }), signal: AbortSignal.timeout(8000) });
+        const r = await fetch(GROQ_URL, { method: "POST", headers: { "Authorization": `Bearer ${env.GROQ_API_KEY}`, "Content-Type": "application/json" }, body: JSON.stringify({ model: "llama-3.1-8b-instant", messages: chatMessages, temperature: 0.2, max_tokens: 800 }), signal: AbortSignal.timeout(8000) });
         if (!r.ok) throw new Error("Status " + r.status);
         const d = await r.json();
         return d.choices?.[0]?.message?.content || "";
       },
       mistral: async () => {
         if (!env.MISTRAL_API_KEY) throw new Error("No key");
-        const r = await fetch(MISTRAL_URL, { method: "POST", headers: { "Authorization": `Bearer ${env.MISTRAL_API_KEY}`, "Content-Type": "application/json" }, body: JSON.stringify({ model: "mistral-small-latest", messages: chatMessages, temperature: 0.2, max_tokens: 1500 }), signal: AbortSignal.timeout(8000) });
+        const r = await fetch(MISTRAL_URL, { method: "POST", headers: { "Authorization": `Bearer ${env.MISTRAL_API_KEY}`, "Content-Type": "application/json" }, body: JSON.stringify({ model: "mistral-small-latest", messages: chatMessages, temperature: 0.2, max_tokens: 800 }), signal: AbortSignal.timeout(8000) });
         if (!r.ok) throw new Error("Status " + r.status);
         const d = await r.json();
         return d.choices?.[0]?.message?.content || "";
@@ -295,7 +277,7 @@ ${research.researchText ? `=== RESEARCH (TRUSTED - Wikipedia, Journals, Books) =
       cohere: async () => {
         if (!env.COHERE_API_KEY) throw new Error("No key");
         const cohereMessages = chatMessages.filter(m => m.role !== "system").map(m => ({ role: m.role === "assistant" ? "assistant" : "user", content: m.content }));
-        const r = await fetch(COHERE_URL, { method: "POST", headers: { "Authorization": `Bearer ${env.COHERE_API_KEY}`, "Content-Type": "application/json" }, body: JSON.stringify({ model: "command-r", messages: cohereMessages, preamble: systemPrompt, temperature: 0.2, max_tokens: 1500 }), signal: AbortSignal.timeout(8000) });
+        const r = await fetch(COHERE_URL, { method: "POST", headers: { "Authorization": `Bearer ${env.COHERE_API_KEY}`, "Content-Type": "application/json" }, body: JSON.stringify({ model: "command-r", messages: cohereMessages, preamble: systemPrompt, temperature: 0.2, max_tokens: 800 }), signal: AbortSignal.timeout(8000) });
         if (!r.ok) throw new Error("Status " + r.status);
         const d = await r.json();
         if (typeof d.message?.content === "string") return d.message.content;
@@ -304,12 +286,11 @@ ${research.researchText ? `=== RESEARCH (TRUSTED - Wikipedia, Journals, Books) =
       },
     };
 
-    // Parallel race: All 5 at once, first good wins, priority Gemini > DeepSeek > Groq > Mistral > Cohere
     let reply = "";
     try {
       const raced = Object.keys(providers).map(name => (async () => {
         const text = await providers[name]();
-        if (!text || text.length < 20) throw new Error("Empty");
+        if (!text || text.length < 10) throw new Error("Empty");
         return { name, text, pri: PRIORITY[name] };
       })());
       const results = await Promise.allSettled(raced);
@@ -317,40 +298,39 @@ ${research.researchText ? `=== RESEARCH (TRUSTED - Wikipedia, Journals, Books) =
       if (successes.length > 0) reply = successes[0].text;
     } catch(e){}
 
-    // Fallback 1: Research directly
     if (!reply && research.sources.length > 0) {
+      // Direct from research, but SHORT - first 2 sentences only, not full Wikipedia dump
       let first = research.sources[0];
-      reply = `${first.title}\n\n${first.text}\n\nWould you like me to explain any part in more detail, give examples, or give points?`;
+      let sentences = first.text.split(/\. /).slice(0,2).join(". ");
+      if (!sentences.endsWith(".")) sentences += ".";
+      reply = sentences;
     }
-
-    // Fallback 2: Knowledge base
     if (!reply) {
       let k = getKnowledge(low);
       if (k) reply = k;
     }
-
-    // Fallback 3: Last resort - still useful, no generic template
     if (!reply) {
-      reply = `Let me explain ${lastMsg} clearly for you.\n\nThis topic is about understanding the meaning, how it works, and examples you can see in daily life. Tell me — do you want the definition, how it works, examples, or points for your homework? I will explain it exactly the way you want.`;
+      reply = `I need a bit more detail. What do you want to know about ${effectiveTopic || "this topic"} — definition, examples, or points?`;
     }
 
-    // === SOURCES: ONLY if user explicitly asked ===
-    // If user did NOT ask, we add NOTHING. No 📚 Sources footer.
-    // If user DID ask, we add in the format they asked: APA (default), MLA, Harvard, Chicago, Vancouver
+    // Strip noisy endings AI still adds
+    reply = reply
+      .replace(/\n*Would you like.*$/is, "")
+      .replace(/\n*Tell me.*$/is, "")
+      .replace(/\n*Let me know.*$/is, "")
+      .replace(/\n*Do you want.*$/is, "")
+      .replace(/\n*Want me to.*$/is, "")
+      .replace(/\n*Feel free.*$/is, "")
+      .trim();
+
     if (userWantsRefs) {
-      // If reply already has a references section from AI (should not, but just in case), remove it and replace with our formatted one
       reply = reply.replace(/\n*References.*$/is, "").replace(/\n*Sources:.*$/is, "").replace(/\n*Works Cited.*$/is, "").trim();
-      if (research.sources.length > 0) {
-        reply += formatReferences(research.sources, citationFormat, lastMsgRaw);
-      } else {
-        reply += `\n\nI could not find specific references for this topic right now, but I can help you find them. Tell me the exact topic and the format you want — APA, MLA, Harvard, or Chicago — and I will list them for you.`;
-      }
+      if (research.sources.length > 0) reply += formatReferences(research.sources, citationFormat, lastMsgRaw);
+      else reply += `\n\nI could not find specific references for this topic. Tell me the exact topic and format — APA, MLA, Harvard, or Chicago — and I will list them.`;
     } else {
-      // User did NOT ask for refs: STRIP any sources the AI might have added anyway
       reply = reply.replace(/\n*📚 Sources:.*$/is, "").replace(/\n*Sources:.*$/is, "").replace(/\n*References.*$/is, "").trim();
     }
 
-    // Strip leaked backend names
     reply = reply
       .replace(/as (an? )?(Gemini|DeepSeek|Groq|Mistral|Cohere|Meta AI|ChatGPT|Claude)[^.\n]*[.\n]/gi, "")
       .replace(/I am (Gemini|DeepSeek|Groq|Mistral|Cohere|Meta AI|ChatGPT|Claude)[^.\n]*[.\n]/gi, "")
@@ -361,7 +341,7 @@ ${research.researchText ? `=== RESEARCH (TRUSTED - Wikipedia, Journals, Books) =
 
     return jsonReply(reply);
   } catch (err) {
-    return jsonReply("Here is a clear explanation for you. Please ask your question again and I will explain it step-by-step with examples.");
+    return jsonReply("Please ask your question again and I will explain it step-by-step.");
   }
   function jsonReply(text) {
     return new Response(JSON.stringify({ reply: text }), { headers: { "Content-Type": "application/json", "Access-Control-Allow-Origin": "*" } });
