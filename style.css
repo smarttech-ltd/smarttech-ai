@@ -1601,3 +1601,8 @@ body.dark .composer-disclaimer {
     transition-duration: 0.01ms !important;
   }
 }
+/* FIX: Bubbles only - hide labels, avatars, per-message New Chat */
+.msg-top { display: none !important; }
+.msg .ava { display: none !important; }
+.newchat-mini { display: none !important; }
+.msg { gap: 0 !important; }
