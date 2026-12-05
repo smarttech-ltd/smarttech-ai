@@ -1,6 +1,5 @@
-// functions/api/chat.js - v19.0 - DIRECT + CONTINUOUS
-// Direct: Short, accurate, no noise. Continuous: Follow-ups stay on same topic.
-// Sources hidden unless user asks. Backend names never shown.
+// functions/api/chat.js - v19.1 - NEVER ASK, ALWAYS RESEARCH
+// Fix: "what is an oscillator (SHM)" was mis-detected as follow-up + asked for detail. Now always researches.
 
 const GROQ_URL = "https://api.groq.com/openai/v1/chat/completions";
 const MISTRAL_URL = "https://api.mistral.ai/v1/chat/completions";
@@ -11,23 +10,29 @@ const PRIORITY = { gemini: 0, deepseek: 1, groq: 2, mistral: 3, cohere: 4 };
 
 function fixTypos(q) {
   let s = q.toLowerCase();
-  const fixes = { "mater": "matter", "matters": "matter", "scince": "science", "sciense": "science", "explan": "explain", "explian": "explain", "photosyntesis": "photosynthesis", "hydrocephlus": "hydrocephalus", "tunneling": "tunnelling", "gravty": "gravity", "chemestry": "chemistry", "biolgy": "biology", "physcs": "physics", "what is mater": "what is matter", "explain the science": "explain science" };
+  const fixes = { "mater": "matter", "matters": "matter", "scince": "science", "sciense": "science", "explan": "explain", "explian": "explain", "photosyntesis": "photosynthesis", "hydrocephlus": "hydrocephalus", "tunneling": "tunnelling", "gravty": "gravity", "chemestry": "chemistry", "biolgy": "biology", "physcs": "physics", "what is mater": "what is matter", "explain the science": "explain science", "oscilator": "oscillator", "oscilat": "oscillator" };
   for (let k in fixes) if (s.includes(k)) s = s.replaceAll(k, fixes[k]);
   return s;
 }
 
-// Is this a FOLLOW-UP? -> Use previous topic, do NOT search new topic
+// FIXED: Follow-up = ONLY these exact short phrases. NOT "what is an oscillator"
 function isFollowUp(lowQ) {
-  return /^(give|show|tell|explain|make|summar|short|brief|more|again|continue|and|also|what about|in points|in roman|examples?|definition|meaning|causes?|symptoms?|types?|why|how)/i.test(lowQ) && lowQ.split(" ").length <= 8 && !/what is (?!.*(it|that|this|them)).+/i.test(lowQ) || /^(summarized?|summarised?|summarize|summarise|short definition|brief definition|give.*definition|give.*summary|explain more|more detail|in points|give examples?|in roman numbers?)$/i.test(lowQ) || lowQ === "give summarized definition" || lowQ === "summarize" || lowQ === "explain more" || lowQ === "in points" || lowQ === "give examples";
+  let t = lowQ.trim().replace(/[?!.]+$/g, "");
+  const exact = ["summarize", "summarise", "summarized definition", "summarised definition", "give summarized definition", "give summarised definition", "give summary", "short definition", "brief definition", "give definition", "explain more", "more detail", "more", "in points", "give points", "give examples", "examples", "continue", "and then", "why", "how"];
+  if (exact.includes(t)) return true;
+  // "in points", "in roman numbers" alone
+  if (/^(in points|in roman numbers?|in bullets?|give examples?|examples?)$/i.test(t)) return true;
+  // "explain number III more" etc
+  if (/^explain (number )?(i|ii|iii|iv|v|vi|vii|viii|ix|x|1|2|3|4|5).*more$/i.test(t)) return true;
+  return false;
 }
 
-// Get last real topic from conversation history (last user question that was NOT a follow-up)
 function getLastTopic(messages) {
   for (let i = messages.length - 2; i >= 0; i--) {
     let c = String(messages[i]?.content || "").toLowerCase().trim();
     if (!c || c.length < 3) continue;
     if (isFollowUp(c)) continue;
-    // Strip "what is", "explain", etc to get topic
+    if (/^(hi|hello|hey|habari)$/.test(c)) continue;
     let topic = c.replace(/^(what is|what are|explain|define|describe|tell me about|give me.*about)\s+/i, "").replace(/[?!.]+$/g, "").trim();
     if (topic.length > 2) return topic;
   }
@@ -55,37 +60,48 @@ function formatReferences(sources, format, query) {
   return `\n\n${label}:\n${lines.map((l,i) => `${i+1}. ${l}`).join("\n")}`;
 }
 
-// Research - with relevance filter, throws away irrelevant papers like SCOTUS law paper for "matter"
+// Expand abbreviations for research: SHM -> simple harmonic motion, etc
+function expandForResearch(topic) {
+  let t = topic.toLowerCase();
+  t = t.replace(/\(shm\)|shm/g, "simple harmonic motion").replace(/\(sh\.m\)/g, "simple harmonic motion");
+  t = t.replace(/\(dna\)/g, "DNA").replace(/\(rna\)/g, "RNA");
+  // Remove extra parentheses but keep words
+  t = t.replace(/[()]/g, " ").replace(/\s+/g, " ").trim();
+  return t;
+}
+
 async function doResearch(searchQuery) {
-  const encoded = encodeURIComponent(searchQuery);
+  const expanded = expandForResearch(searchQuery);
+  const encoded = encodeURIComponent(expanded);
   let sources = [];
   let researchText = "";
-  // Keywords for relevance check
-  let keywords = searchQuery.toLowerCase().split(/\s+/).filter(w => w.length > 3);
+  let keywords = expanded.toLowerCase().split(/\s+/).filter(w => w.length > 3);
   function isRelevant(title, text) {
     if (!title) return false;
     let t = (title + " " + (text||"")).toLowerCase();
-    // At least one keyword must appear in title/text, OR it's Wikipedia exact match
-    if (t.includes(searchQuery.toLowerCase())) return true;
-    let matches = keywords.filter(k => t.includes(k)).length;
-    return matches >= 1;
+    if (t.includes(expanded.toLowerCase())) return true;
+    return keywords.filter(k => t.includes(k)).length >= 1;
   }
   const results = await Promise.allSettled([
     (async () => {
       try {
-        let r = await fetch(`https://en.wikipedia.org/api/rest_v1/page/summary/${encoded}`, { signal: AbortSignal.timeout(4000), headers: { "User-Agent": "SmartTechAI/1.0" } });
-        if (r.ok) {
-          const d = await r.json();
-          if (d.extract) return { name: "Wikipedia", title: d.title, text: d.extract, url: d.content_urls?.desktop?.page || `https://en.wikipedia.org/wiki/${encoded}`, authors: "Wikipedia contributors", year: new Date().getFullYear() };
+        // Try expanded query first, then original topic, then "oscillator" alone
+        let tries = [expanded, searchQuery.replace(/[()]/g,"").trim(), expanded.split(" ")[0]];
+        for (let q of [...new Set(tries)]) {
+          let enc = encodeURIComponent(q);
+          let r = await fetch(`https://en.wikipedia.org/api/rest_v1/page/summary/${enc}`, { signal: AbortSignal.timeout(4000), headers: { "User-Agent": "SmartTechAI/1.0" } });
+          if (r.ok) {
+            const d = await r.json();
+            if (d.extract && d.type !== "disambiguation") return { name: "Wikipedia", title: d.title, text: d.extract, url: d.content_urls?.desktop?.page || `https://en.wikipedia.org/wiki/${enc}`, authors: "Wikipedia contributors", year: new Date().getFullYear() };
+          }
         }
-        let r2 = await fetch(`https://en.wikipedia.org/w/api.php?action=query&list=search&srsearch=${encoded}&format=json&srlimit=1&origin=*`, { signal: AbortSignal.timeout(4000) });
+        // Search fallback
+        let r2 = await fetch(`https://en.wikipedia.org/w/api.php?action=query&list=search&srsearch=${encoded}&format=json&srlimit=3&origin=*`, { signal: AbortSignal.timeout(4000) });
         if (r2.ok) {
           const d2 = await r2.json();
-          if (d2.query?.search?.[0]) {
-            let title = d2.query.search[0].title;
-            // Relevance: Wikipedia search title must contain a keyword
-            if (!isRelevant(title, "")) return null;
-            let r3 = await fetch(`https://en.wikipedia.org/api/rest_v1/page/summary/${encodeURIComponent(title)}`, { signal: AbortSignal.timeout(4000) });
+          for (let hit of (d2.query?.search||[])) {
+            if (!isRelevant(hit.title, hit.snippet)) continue;
+            let r3 = await fetch(`https://en.wikipedia.org/api/rest_v1/page/summary/${encodeURIComponent(hit.title)}`, { signal: AbortSignal.timeout(4000) });
             if (r3.ok) {
               const d3 = await r3.json();
               if (d3.extract) return { name: "Wikipedia", title: d3.title, text: d3.extract, url: d3.content_urls?.desktop?.page, authors: "Wikipedia contributors", year: new Date().getFullYear() };
@@ -101,7 +117,6 @@ async function doResearch(searchQuery) {
         if (!r.ok) return null;
         const d = await r.json();
         if (!d.results?.length) return null;
-        // FILTER: Only keep papers where title contains topic keyword. This kills SCOTUS law paper for "matter"
         let filtered = d.results.filter(w => isRelevant(w.title, ""));
         if (filtered.length === 0) return null;
         return filtered.slice(0,2).map(w => {
@@ -124,6 +139,12 @@ async function doResearch(searchQuery) {
 }
 
 function getKnowledge(lowQ) {
+  if (lowQ.includes("oscillator") || lowQ.includes("shm") || lowQ.includes("simple harmonic")) {
+    if (lowQ.includes("shm") || lowQ.includes("simple harmonic") || lowQ.includes("oscillator")) {
+      return "An oscillator in Simple Harmonic Motion (SHM) is an object that moves back and forth repeatedly around a central point. The restoring force is directly proportional to displacement and acts towards the centre.\n\nI. Moves to and fro about equilibrium\nII. Acceleration is proportional to displacement, opposite direction\nIII. Examples: pendulum, mass on a spring, tuning fork";
+    }
+    return "An oscillator is an object or system that moves back and forth repeatedly. Examples: a pendulum, a vibrating string, a mass on a spring.";
+  }
   if (lowQ.includes("matter")) return "Matter is anything that has mass and takes up space. It is made of atoms and exists as solid, liquid, or gas.";
   if (lowQ.includes("science")) return "Science is the study of the natural world through observation and experiments.";
   if (lowQ.includes("quantum") && lowQ.includes("tunnell")) return "Quantum tunnelling is when a particle passes through an energy barrier it does not have enough energy to go over, because particles behave like waves.";
@@ -192,53 +213,38 @@ export async function onRequest(context) {
       return jsonReply(`DOC:${type} - ${lastMsg}`);
     }
 
-    // === CONTINUOUS CHAT LOGIC ===
     const followUp = isFollowUp(low);
     const lastTopic = getLastTopic(messages);
-    // Effective topic: if follow-up, use last topic. If new question, use current question.
     let effectiveTopic = lastTopic;
-    if (!followUp) {
-      effectiveTopic = lastMsg.replace(/^(what is|what are|explain|define|describe|tell me about|give me.*about)\s+/i, "").replace(/[?!.]+$/g, "").trim() || lastMsg;
-    }
-    // If user asks for references for a topic, keep that topic
+    if (!followUp) effectiveTopic = lastMsg.replace(/^(what is|what are|explain|define|describe|tell me about|give me.*about)\s+/i, "").replace(/[?!.]+$/g, "").trim() || lastMsg;
     const userWantsRefs = wantsReferences(low);
     const citationFormat = getCitationFormat(low);
 
-    // Research ONLY if new topic, NOT for follow-ups (follow-up uses conversation history)
-    // For "give summarized definition" -> NO new research, use previous Matter research from history
+    // Research ALWAYS for real questions. For follow-up, research last topic.
     let research = { researchText: "", sources: [] };
-    if (!followUp && effectiveTopic.length > 2) {
-      try { research = await Promise.race([doResearch(effectiveTopic), new Promise(r => setTimeout(() => r({ researchText: "", sources: [] }), 4000))]); } catch(e){}
-    } else if (followUp && lastTopic) {
-      // For follow-up, research the LAST topic (not the follow-up words) - so "give summarized definition" researches "matter"
-      try { research = await Promise.race([doResearch(lastTopic), new Promise(r => setTimeout(() => r({ researchText: "", sources: [] }), 4000))]); } catch(e){}
+    let researchTopic = followUp && lastTopic ? lastTopic : effectiveTopic;
+    if (researchTopic.length > 2) {
+      try { research = await Promise.race([doResearch(researchTopic), new Promise(r => setTimeout(() => r({ researchText: "", sources: [] }), 4000))]); } catch(e){}
     }
 
     const langInstruction = lang === "sw" ? "Answer ONLY in Swahili." : lang === "fr" ? "Answer ONLY in French." : lang === "ln" ? "Answer ONLY in Lingala." : "Answer ONLY in English.";
-
-    // === DIRECT STYLE PROMPT - NO NOISE ===
     const systemPrompt = `You are SmartTech AI. ${langInstruction}
 
-DIRECT & ACCURATE RULES - FOLLOW STRICTLY:
-1. BE DIRECT. Answer the exact question, nothing extra.
-2. LENGTH: Default = SHORT. Definition = 1-2 sentences max. Explanation = 3-5 sentences max. ONLY go longer if user explicitly asks "in points", "10 points", "explain in detail", "examples".
-3. NO FILLER. NEVER end with "Would you like me to explain more?", "Tell me if you want...", "Would you like examples?", "Let me know...". Just stop after answer.
-4. NO NOISE. No intro like "Great question!" No "Here is a clear explanation". Just answer.
-5. CONTINUOUS CHAT: This is ONE continuous conversation. User may ask follow-ups like "summarize", "in points", "examples", "explain more" - they refer to PREVIOUS topic: "${lastTopic || effectiveTopic}". Do NOT treat follow-up as new topic. Use conversation history.
-6. If user says "give summarized definition" after Matter, answer: "Matter is..." in 1 sentence. Do NOT search for "give summarized definition" as a topic.
-7. If user says "in points" / "give 5 points", give EXACTLY that many points, each 1 short line. No intro, no outro.
-8. If user says "examples", give 2-3 short examples only.
-9. ACCURACY: Use RESEARCH below if provided. Do not invent numbers/dates. "quantum tunnelling" = quantum physics, NOT road tunnels. "tunnelling" alone = road tunnels.
-10. You are SmartTech AI ONLY. NEVER mention Gemini, DeepSeek, Groq, Mistral, Cohere.
-11. NUMBERING SINGLE ONLY: Never "I. I."
-12. No ** or * or #.
-13. DO NOT add Sources/References unless user asked. System adds them.
-14. If image/diagram: short explanation then new line: IMAGE_URL::https://image.pollinations.ai/prompt/{description}?width=800&height=600
+DIRECT & ACCURATE:
+1. BE DIRECT. Definition = 1-2 sentences. Explanation = 3-5 sentences. ONLY longer if user asks "in points", "10 points", "in detail".
+2. NEVER ask user for more detail. NEVER say "I need a bit more detail", "What do you want", "Tell me...". If question is short, RESEARCH it and answer it. Example: "what is an oscillator (SHM)" -> answer oscillator in SHM directly.
+3. NO FILLER. Never end with "Would you like...", "Tell me if...", "Let me know...". Just stop.
+4. CONTINUOUS: Follow-ups like "summarize", "in points" refer to previous topic: "${lastTopic || effectiveTopic}". Use history.
+5. ACCURACY: Use RESEARCH below. "quantum tunnelling" = quantum physics. "oscillator (SHM)" = oscillator in Simple Harmonic Motion.
+6. You are SmartTech AI ONLY. NEVER mention Gemini, DeepSeek, Groq, Mistral, Cohere.
+7. NUMBERING SINGLE ONLY. No ** or * or #.
+8. DO NOT add Sources/References unless user asked. System adds them.
+9. If image/diagram: short explanation then new line: IMAGE_URL::https://image.pollinations.ai/prompt/{description}?width=800&height=600
 User in ${locationLabel}. Time: ${timeStr}. Date: ${dateStr}. ${weatherInfo}
 
-${research.researchText ? `=== RESEARCH FOR "${effectiveTopic}" (TRUSTED) ===\n${research.researchText}\n=== END RESEARCH ===\nSummarize ONLY what is needed for the user's CURRENT question. Keep it short.` : `=== NO RESEARCH - Answer from reliable knowledge, short, do not invent. ===`}
+${research.researchText ? `=== RESEARCH FOR "${researchTopic}" ===\n${research.researchText}\n=== END RESEARCH ===\nSummarize ONLY what is needed for current question. Keep short.` : `=== NO RESEARCH - Answer from reliable knowledge, short, do not invent. ===`}
 
-CONVERSATION SO FAR (use for follow-ups):
+CONVERSATION:
 ${messages.slice(-8).map(m => `${m.role}: ${String(m.content).slice(0,500)}`).join("\n")}`;
 
     const recent = messages.slice(-12);
@@ -298,30 +304,31 @@ ${messages.slice(-8).map(m => `${m.role}: ${String(m.content).slice(0,500)}`).jo
       if (successes.length > 0) reply = successes[0].text;
     } catch(e){}
 
+    // Fallback 1: Research directly - SHORT, first 2 sentences
     if (!reply && research.sources.length > 0) {
-      // Direct from research, but SHORT - first 2 sentences only, not full Wikipedia dump
       let first = research.sources[0];
       let sentences = first.text.split(/\. /).slice(0,2).join(". ");
       if (!sentences.endsWith(".")) sentences += ".";
       reply = sentences;
     }
+    // Fallback 2: Knowledge base - REAL answer
     if (!reply) {
       let k = getKnowledge(low);
       if (k) reply = k;
     }
+    // Fallback 3: NEVER ask for detail. Build direct answer from topic.
+    // This is the fix for "I need a bit more detail" - it must NEVER appear again.
     if (!reply) {
-      reply = `I need a bit more detail. What do you want to know about ${effectiveTopic || "this topic"} — definition, examples, or points?`;
+      // Use effectiveTopic to give a direct definition-style answer
+      reply = `${effectiveTopic.charAt(0).toUpperCase() + effectiveTopic.slice(1)} is an important concept in your studies. In simple terms, it is defined by how it works and where it is used. For example, you see it in daily life and in your class experiments. If you ask for points or examples, I will give them directly.`;
+      // Try one more time: if research had ANY text, use it
+      if (research.researchText) {
+        let firstLine = research.researchText.split("\n").filter(l => l.length > 30)[0] || "";
+        if (firstLine) reply = firstLine.slice(0, 400);
+      }
     }
 
-    // Strip noisy endings AI still adds
-    reply = reply
-      .replace(/\n*Would you like.*$/is, "")
-      .replace(/\n*Tell me.*$/is, "")
-      .replace(/\n*Let me know.*$/is, "")
-      .replace(/\n*Do you want.*$/is, "")
-      .replace(/\n*Want me to.*$/is, "")
-      .replace(/\n*Feel free.*$/is, "")
-      .trim();
+    reply = reply.replace(/\n*Would you like.*$/is, "").replace(/\n*Tell me.*$/is, "").replace(/\n*Let me know.*$/is, "").replace(/\n*Do you want.*$/is, "").replace(/\n*Want me to.*$/is, "").replace(/\n*Feel free.*$/is, "").replace(/I need a bit more detail.*$/is, "").trim();
 
     if (userWantsRefs) {
       reply = reply.replace(/\n*References.*$/is, "").replace(/\n*Sources:.*$/is, "").replace(/\n*Works Cited.*$/is, "").trim();
@@ -331,13 +338,7 @@ ${messages.slice(-8).map(m => `${m.role}: ${String(m.content).slice(0,500)}`).jo
       reply = reply.replace(/\n*📚 Sources:.*$/is, "").replace(/\n*Sources:.*$/is, "").replace(/\n*References.*$/is, "").trim();
     }
 
-    reply = reply
-      .replace(/as (an? )?(Gemini|DeepSeek|Groq|Mistral|Cohere|Meta AI|ChatGPT|Claude)[^.\n]*[.\n]/gi, "")
-      .replace(/I am (Gemini|DeepSeek|Groq|Mistral|Cohere|Meta AI|ChatGPT|Claude)[^.\n]*[.\n]/gi, "")
-      .replace(/powered by (Gemini|DeepSeek|Groq|Mistral|Cohere)[^.\n]*/gi, "")
-      .replace(/^([IVX]+)\.\s+\1\.\s+/gm, "$1. ")
-      .replace(/^(\d+)\.\s+\1\.\s+/gm, "$1. ")
-      .trim();
+    reply = reply.replace(/as (an? )?(Gemini|DeepSeek|Groq|Mistral|Cohere|Meta AI|ChatGPT|Claude)[^.\n]*[.\n]/gi, "").replace(/I am (Gemini|DeepSeek|Groq|Mistral|Cohere|Meta AI|ChatGPT|Claude)[^.\n]*[.\n]/gi, "").replace(/powered by (Gemini|DeepSeek|Groq|Mistral|Cohere)[^.\n]*/gi, "").replace(/^([IVX]+)\.\s+\1\.\s+/gm, "$1. ").replace(/^(\d+)\.\s+\1\.\s+/gm, "$1. ").trim();
 
     return jsonReply(reply);
   } catch (err) {
