@@ -1,164 +1,496 @@
+
 <!DOCTYPE html>
 <html lang="en">
 <head>
-<meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>Chat</title>
-<style>
-    * { box-sizing: border-box; margin: 0; padding: 0; }
-  body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; background: #fff; display: flex; flex-direction: column; height: 100vh; }
-  header { display: flex; justify-content: space-between; align-items: center; padding: 12px 14px; border-bottom: 1px solid #eee; }
-  header b { font-size: 16px; }
-  header button { background: #f1f5f9; border: 1px solid #e2e8f0; padding: 6px 14px; border-radius: 20px; font-size: 13px; cursor: pointer; }
-  #langs { display: flex; gap: 6px; padding: 8px 12px; border-bottom: 1px solid #f1f5f9; }
-  #langs button { border: 1px solid #e2e8f0; background: #fff; padding: 4px 10px; border-radius: 20px; font-size: 12px; cursor: pointer; }
-  #langs button.active { background: #1a2a4a; color: #fff; }
-  #chat { flex: 1; overflow-y: auto; padding: 12px; padding-bottom: 90px; display: flex; flex-direction: column; }
-  .row { display: flex; width: 100%; margin: 6px 0; }
-  .row.user { justify-content: flex-end; }
-  .row.ai { justify-content: flex-start; }
-  .bubble { max-width: 82%; padding: 10px 14px; border-radius: 18px; font-size: 15px; line-height: 1.5; white-space: pre-wrap; word-wrap: break-word; }
-  .row.user .bubble { background: #1a2a4a; color: #fff; border-bottom-right-radius: 4px; }
-  .row.ai .bubble { background: #f1f5f9; color: #111; border-bottom-left-radius: 4px; }
-  .actions { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
-  .actions button { border: 1px solid #e2e8f0; background: #fff; padding: 4px 10px; border-radius: 20px; font-size: 12px; cursor: pointer; }
-  #bar { position: fixed; bottom: 0; left: 0; right: 0; background: #fff; border-top: 1px solid #eee; padding: 10px 12px; display: flex; gap: 8px; }
-  #input { flex: 1; padding: 10px 14px; border: 1px solid #e2e8f0; border-radius: 24px; font-size: 15px; outline: none; }
-  #send { background: #1a2a4a; color: #fff; border: none; padding: 10px 18px; border-radius: 24px; font-size: 15px; cursor: pointer; }
-</style>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+
+  <title>SmartTech AI — Your Intelligent Assistant</title>
+  <meta name="description" content="SmartTech AI is your intelligent assistant for learning, research, writing and everyday questions.">
+  <meta name="theme-color" content="#101827">
+
+  <link rel="icon" href="/favicon.png">
+  <link rel="manifest" href="/manifest.json">
+  <link rel="stylesheet" href="/style.css">
+
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-title" content="SmartTech AI">
 </head>
+
 <body>
 
-<header>
-  <b>💬 Chat</b>
-  <button onclick="newChat()">+ New Chat</button>
-</header>
+<div class="app-shell">
 
-<div id="langs">
-  <button class="active" onclick="setLang('en',this)">English</button>
-  <button onclick="setLang('sw',this)">Swahili</button>
-  <button onclick="setLang('fr',this)">French</button>
-  <button onclick="setLang('ln',this)">Lingala</button>
+  <!-- SIDEBAR -->
+  <aside id="sidebar" class="sidebar">
+
+    <div class="sidebar-top">
+      <a href="/" class="brand">
+        <span class="brand-icon">S</span>
+        <span class="brand-name">SmartTech <b>AI</b></span>
+      </a>
+
+      <button class="icon-btn mobile-close" onclick="toggleSidebar()" aria-label="Close sidebar">
+        ✕
+      </button>
+    </div>
+
+    <button class="new-chat-btn" onclick="newChat()">
+      <span>＋</span> New chat
+    </button>
+
+    <div class="sidebar-section">
+      <div class="section-label">WORKSPACE</div>
+
+      <button class="nav-item active" onclick="newChat()">
+        <span>✧</span> AI Assistant
+      </button>
+
+      <button class="nav-item" onclick="openPanel('saved')">
+        <span>⭐</span> Saved answers
+        <span class="nav-count" id="savedCount">0</span>
+      </button>
+
+      <button class="nav-item" onclick="openPanel('bookmarks')">
+        <span>🔖</span> Bookmarks
+        <span class="nav-count" id="bmCount">0</span>
+      </button>
+
+      <button class="nav-item" onclick="openPanel('images')">
+        <span>▧</span> My images
+        <span class="nav-count" id="imgCount">0</span>
+      </button>
+
+      <button class="nav-item" onclick="openPanel('docs')">
+        <span>▤</span> My documents
+        <span class="nav-count" id="docCount">0</span>
+      </button>
+    </div>
+
+    <div class="history-heading">
+      <span class="section-label">RECENT CHATS</span>
+    </div>
+
+    <div class="history-search">
+      <span>⌕</span>
+      <input
+        id="searchInput"
+        type="search"
+        placeholder="Search conversations..."
+        oninput="renderHistory(this.value)"
+      >
+    </div>
+
+    <div id="historyList" class="history-list">
+      <div class="empty-hist">Your conversations will appear here.</div>
+    </div>
+
+    <div class="sidebar-bottom">
+
+      <div class="storage-card">
+        <div class="storage-icon">▣</div>
+        <div>
+          <b>Conversation storage</b>
+          <small id="storageInfo">Saved on this device</small>
+        </div>
+      </div>
+
+      <button class="nav-item" onclick="exportChats()">
+        <span>↓</span> Export conversations
+      </button>
+
+      <label class="nav-item import-label">
+        <span>↑</span> Import conversations
+        <input
+          type="file"
+          accept=".json,application/json"
+          onchange="importChats(this)"
+          hidden
+        >
+      </label>
+
+      <button class="nav-item" onclick="toggleTheme()">
+        <span>◐</span> Switch appearance
+      </button>
+
+      <button class="nav-item" onclick="openTips()">
+        <span>ⓘ</span> Help and guides
+      </button>
+
+      <div class="user-profile" onclick="openAccount()">
+        <div class="avatar" id="avatar">G</div>
+        <div class="user-details">
+          <b id="userName">Guest User</b>
+          <small id="userEmail">Tap to create account</small>
+        </div>
+        <span>⌄</span>
+      </div>
+
+    </div>
+
+  </aside>
+
+
+  <!-- MAIN APPLICATION -->
+  <main class="main-area">
+
+    <!-- TOP BAR -->
+    <header class="topbar">
+
+      <div class="topbar-left">
+        <button class="icon-btn menu-toggle" onclick="toggleSidebar()" aria-label="Toggle navigation">
+          ☰
+        </button>
+
+        <div class="mobile-brand">
+          <span class="brand-icon">S</span>
+          <b>SmartTech AI</b>
+        </div>
+
+        <div class="desktop-page-title">
+          <span>✧</span> AI Assistant
+        </div>
+      </div>
+
+      <div class="topbar-right">
+
+        <select
+          id="langSelect"
+          class="language-select"
+          onchange="setLang(this.value)"
+          aria-label="Response language"
+        >
+          <option value="en">English</option>
+          <option value="sw">Swahili</option>
+          <option value="fr">French</option>
+          <option value="ln">Lingala</option>
+        </select>
+
+        <button
+          class="icon-btn"
+          onclick="toggleReadAloud()"
+          id="readBtn"
+          title="Read aloud"
+        >
+          🔊
+        </button>
+
+        <button
+          class="icon-btn"
+          onclick="openWhatsNew()"
+          title="What's new"
+        >
+          ✨
+        </button>
+
+        <button
+          class="install-btn"
+          id="installBtn"
+          onclick="installApp()"
+        >
+          ↓ Install
+        </button>
+
+        <button class="new-chat-mobile" onclick="newChat()">
+          ＋
+        </button>
+
+      </div>
+    </header>
+
+
+    <!-- CHAT AREA -->
+    <section id="chat" class="chat-area">
+
+      <!-- WEATHER AND LOCATION -->
+      <div class="environment-info">
+        <span id="weatherNote">📍 Detecting location...</span>
+        <span id="timeNote"></span>
+      </div>
+
+      <!-- WELCOME SCREEN -->
+      <div id="welcomeBox" class="welcome-screen">
+
+        <div class="welcome-logo">S</div>
+
+        <h1>Welcome to SmartTech AI</h1>
+
+        <p class="welcome-subtitle">
+          Your intelligent assistant for learning, research,
+          creativity and everyday tasks.
+        </p>
+
+        <div class="welcome-language" id="langNote">
+          AI Language: English
+        </div>
+
+        <div class="suggestion-grid">
+
+          <button class="suggestion-card" onclick="document.getElementById('input').value='Explain quantum mechanics in simple terms';sendMsg()">
+            <span>⚛️</span>
+            <b>Learn something</b>
+            <small>Understand complex topics</small>
+          </button>
+
+          <button class="suggestion-card" onclick="document.getElementById('input').value='Help me with academic research';sendMsg()">
+            <span>📚</span>
+            <b>Academic research</b>
+            <small>Explore and understand research</small>
+          </button>
+
+          <button class="suggestion-card" onclick="document.getElementById('input').value='Help me write a professional document';sendMsg()">
+            <span>✍️</span>
+            <b>Writing assistant</b>
+            <small>Write and improve documents</small>
+          </button>
+
+          <button class="suggestion-card" onclick="openLens()">
+            <span>📷</span>
+            <b>Scan a question</b>
+            <small>Capture and analyse images</small>
+          </button>
+
+        </div>
+
+        <div class="welcome-footer">
+          Powered by multiple AI models
+        </div>
+
+      </div>
+
+
+      <!-- CONVERSATION MESSAGES -->
+      <div id="messages" class="messages-container"></div>
+
+
+      <!-- TYPING INDICATOR -->
+      <div id="typingRow" class="msg ai typing-row" style="display:none">
+        <div class="ava">S</div>
+        <div class="msg-content">
+          <div class="bubble typing-bubble">
+            <span></span><span></span><span></span>
+          </div>
+        </div>
+      </div>
+
+    </section>
+
+
+    <!-- COMPOSER -->
+    <footer id="composer" class="composer-area">
+
+      <div id="voiceBar" class="voice-bar">
+        <span class="voice-dot"></span>
+        Listening... Speak now
+        <button onclick="stopMic()">Stop</button>
+      </div>
+
+      <!-- UPLOAD MENU -->
+      <div id="uploadMenu" class="upload-menu" style="display:none">
+
+        <button onclick="openFile('file')">
+          <span>📄</span>
+          <div>
+            <b>Upload document</b>
+            <small>PDF, DOCX, TXT and other supported files</small>
+          </div>
+        </button>
+
+        <button onclick="openFile('photo')">
+          <span>🖼️</span>
+          <div>
+            <b>Upload image</b>
+            <small>Choose an image from your device</small>
+          </div>
+        </button>
+
+        <button onclick="openFile('camera')">
+          <span>📸</span>
+          <div>
+            <b>Take a photo</b>
+            <small>Capture a document or question</small>
+          </div>
+        </button>
+
+        <button onclick="openLens()">
+          <span>🔍</span>
+          <div>
+            <b>Smart scanner</b>
+            <small>Scan using your camera</small>
+          </div>
+        </button>
+
+      </div>
+
+
+      <!-- FILE INPUTS -->
+      <input
+        type="file"
+        id="fileInput"
+        accept=".pdf,.doc,.docx,.txt,.csv,.json,.md"
+        hidden
+        onchange="handleFile(this)"
+      >
+
+      <input
+        type="file"
+        id="photoInput"
+        accept="image/*"
+        hidden
+        onchange="handleFile(this)"
+      >
+
+      <input
+        type="file"
+        id="camInput"
+        accept="image/*"
+        capture="environment"
+        hidden
+        onchange="handleFile(this)"
+      >
+
+
+      <!-- MESSAGE INPUT BOX -->
+      <div class="composer-box">
+
+        <button
+          class="composer-tool"
+          onclick="toggleUpload()"
+          title="Attach files"
+          aria-label="Attach files"
+        >
+          ＋
+        </button>
+
+        <textarea
+          id="input"
+          rows="1"
+          placeholder="Message SmartTech AI..."
+          aria-label="Write your message"
+        ></textarea>
+
+        <button
+          id="micBtn"
+          class="composer-tool mic-button"
+          onclick="toggleMic()"
+          title="Voice input"
+          aria-label="Voice input"
+        >
+          🎙️
+        </button>
+
+        <button
+          class="composer-tool scanner-button"
+          onclick="openLens()"
+          title="Scan with camera"
+          aria-label="Scan with camera"
+        >
+          ▣
+        </button>
+
+        <button
+          id="send"
+          class="send-button"
+          onclick="sendMsg()"
+          aria-label="Send message"
+        >
+          <span>↑</span>
+        </button>
+
+      </div>
+
+      <div class="composer-disclaimer">
+        SmartTech AI can make mistakes. Verify important information.
+      </div>
+
+    </footer>
+
+  </main>
+
 </div>
 
-<div id="chat"></div>
 
-<div id="bar">
-  <input id="input" placeholder="Ask anything..." onkeydown="if(event.key==='Enter') send()">
-  <button id="send" onclick="send()">Send</button>
+<!-- GENERAL PANEL MODAL -->
+<div id="panelModal" class="modal">
+  <div class="modal-card" id="panelCard">
+    <button class="modal-close" onclick="closeModals()">✕</button>
+  </div>
 </div>
 
-<script>
-let messages = [];
-let lang = "en";
-let chatId = localStorage.getItem("current_chat") || "chat_1";
 
-function setLang(l, btn) {
-  lang = l;
-  document.querySelectorAll("#langs button").forEach(b => b.classList.remove("active"));
-  btn.classList.add("active");
-}
+<!-- ACCOUNT MODAL -->
+<div id="accountModal" class="modal">
+  <div class="modal-card" id="accountCard">
+    <button class="modal-close" onclick="closeModals()">✕</button>
+  </div>
+</div>
 
-function load() {
-  try {
-    const all = JSON.parse(localStorage.getItem("chats") || "{}");
-    messages = all[chatId] || [];
-  } catch { messages = []; }
-  document.getElementById("chat").innerHTML = "";
-  messages.forEach(m => show(m.role, m.content));
-  if (messages.length === 0) add("ai", "Hello! How can I help you today?");
-}
 
-function show(role, content) {
-  const chat = document.getElementById("chat");
-  const row = document.createElement("div");
-  row.className = "row " + role;
-  const bubble = document.createElement("div");
-  bubble.className = "bubble";
+<!-- HELP MODAL -->
+<div id="tipsModal" class="modal">
+  <div class="modal-card" id="tipsCard">
+    <button class="modal-close" onclick="closeModals()">✕</button>
+  </div>
+</div>
 
-  if (content.startsWith("IMAGE:")) {
-    const topic = content.replace("IMAGE:", "").trim();
-    bubble.innerHTML = `Here is an image for: ${topic}<br><img src="https://image.pollinations.ai/prompt/${encodeURIComponent(topic)}?width=800&height=600" style="max-width:100%;border-radius:12px;margin-top:6px;">`;
-  } else {
-    bubble.textContent = content;
-  }
 
-  if (role === "ai") {
-    const a = document.createElement("div");
-    a.className = "actions";
-    a.innerHTML = `<button onclick="copyMe(this)">📋 Copy</button><button onclick="imgMe(this)">🖼️ Image</button><button onclick="docMe(this)">📄 Document</button><button onclick="saveMe(this)">⭐ Save</button><button onclick="bookMe(this)">🔖 Bookmark</button>`;
-    bubble.appendChild(a);
-  }
+<!-- LANGUAGE MODAL -->
+<div id="langModal" class="modal">
+  <div class="modal-card">
+    <button class="modal-close" onclick="closeModals()">✕</button>
+    <h3>Select your language</h3>
 
-  row.appendChild(bubble);
-  chat.appendChild(row);
-  chat.scrollTop = chat.scrollHeight;
-}
+    <div class="language-options">
+      <button class="lang-opt" data-lang="en" onclick="pickLang('en')">English</button>
+      <button class="lang-opt" data-lang="sw" onclick="pickLang('sw')">Swahili</button>
+      <button class="lang-opt" data-lang="fr" onclick="pickLang('fr')">French</button>
+      <button class="lang-opt" data-lang="ln" onclick="pickLang('ln')">Lingala</button>
+    </div>
+  </div>
+</div>
 
-function add(role, content) {
-  messages.push({ role, content });
-  show(role, content);
-  save();
-}
 
-function save() {
-  const all = JSON.parse(localStorage.getItem("chats") || "{}");
-  all[chatId] = messages;
-  localStorage.setItem("chats", JSON.stringify(all));
-  localStorage.setItem("current_chat", chatId);
-}
+<!-- CAMERA SCANNER MODAL -->
+<div id="lensModal" class="modal lens-modal">
 
-function newChat() {
-  chatId = "chat_" + Date.now();
-  messages = [];
-  localStorage.setItem("current_chat", chatId);
-  document.getElementById("chat").innerHTML = "";
-  add("ai", "Hello! How can I help you today?");
-}
+  <div class="modal-card lens-card">
 
-function textOf(btn) { return btn.closest(".bubble").childNodes[0].textContent || ""; }
-function copyMe(b) { navigator.clipboard.writeText(textOf(b)); b.textContent = "✅ Copied"; }
-function imgMe(b) { document.getElementById("input").value = "Create image of " + textOf(b).slice(0,80); send(); }
-function docMe(b) { document.getElementById("input").value = "Create Word document about " + textOf(b).slice(0,80); send(); }
-function saveMe(b) { const s = JSON.parse(localStorage.getItem("saved") || "[]"); s.push(textOf(b)); localStorage.setItem("saved", JSON.stringify(s)); b.textContent = "⭐ Saved"; }
-function bookMe(b) { const s = JSON.parse(localStorage.getItem("bookmarks") || "[]"); s.push(textOf(b)); localStorage.setItem("bookmarks", JSON.stringify(s)); b.textContent = "🔖 Saved"; }
+    <div class="lens-header">
+      <h3>SmartTech Scanner</h3>
+      <button onclick="closeLens()">✕</button>
+    </div>
 
-async function send() {
-  const input = document.getElementById("input");
-  const text = input.value.trim();
-  if (!text) return;
-  input.value = "";
-  add("user", text);
+    <div class="lens-modes">
+      <button class="active" onclick="setLensMode(this,'Search')">Search</button>
+      <button onclick="setLensMode(this,'Homework')">Homework</button>
+      <button onclick="setLensMode(this,'Document')">Document</button>
+    </div>
 
-  const chat = document.getElementById("chat");
-  const t = document.createElement("div");
-  t.className = "row ai"; t.id = "typing";
-  t.innerHTML = `<div class="bubble">•••</div>`;
-  chat.appendChild(t);
-  chat.scrollTop = chat.scrollHeight;
+    <div class="lens-camera">
+      <video id="lensVideo" autoplay playsinline></video>
+    </div>
 
-  let lat = null, lon = null;
-  try {
-    const p = await new Promise((res, rej) => navigator.geolocation.getCurrentPosition(res, rej, { timeout: 2000 }));
-    lat = p.coords.latitude; lon = p.coords.longitude;
-  } catch {}
+    <div class="lens-controls">
+      <button onclick="switchCam()">🔄 Switch camera</button>
+      <button class="capture-button" onclick="captureLens()">Capture</button>
+      <button onclick="closeLens()">Cancel</button>
+    </div>
 
-  try {
-    const res = await fetch("/api/chat", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ messages, lang, lat, lon, timezone: Intl.DateTimeFormat().resolvedOptions().timeZone })
-    });
-    const data = await res.json();
-    document.getElementById("typing")?.remove();
-    add("ai", data.reply || "Please try again.");
-  } catch {
-    document.getElementById("typing")?.remove();
-    add("ai", "Please try again.");
-  }
-}
+  </div>
 
-window.addEventListener("load", load);
-</script>
+</div>
+
+
+<!-- SCANNER RESULT MODAL -->
+<div id="lensResult" class="modal">
+  <div class="modal-card lens-result-card">
+    <button class="modal-close" onclick="closeLensResult()">✕</button>
+  </div>
+</div>
+
+
+<!-- APPLICATION SCRIPT -->
+<script src="/app.js"></script>
+
 </body>
 </html>
