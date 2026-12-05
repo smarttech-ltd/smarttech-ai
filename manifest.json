@@ -1,13 +1,16 @@
 {
-  "name": "SmartTech AI 📡 Get your quick responses!",
+  "name": "SmartTech AI - Get Your Quick Responses",
   "short_name": "SmartTech AI",
-  "description": "SmartTech AI - Ask any concept in the world. ICT Tips, Science, Maths & more. Researched from Google + Oxford, MIT, Harvard & top institutions. Combines 7 Free AI in background.",
+  "description": "SmartTech AI - Fast AI assistant for students. Ask homework, time, weather, scan questions with Lens, create images and documents. Auto-detects your location for real time and weather anywhere.",
+  "id": "/",
   "start_url": "./index.html",
+  "scope": "./",
   "display": "standalone",
   "orientation": "portrait",
   "background_color": "#0A2540",
   "theme_color": "#0A2540",
   "lang": "en",
+  "dir": "ltr",
   "categories": ["education", "productivity", "utilities"],
   "icons": [
     {
@@ -39,14 +42,37 @@
     {
       "name": "New Chat",
       "short_name": "New Chat",
-      "description": "Start a new SmartTech AI chat",
-      "url": "./index.html"
+      "description": "Start a new chat with SmartTech AI",
+      "url": "./index.html",
+      "icons": [
+        {
+          "src": "favicon.png",
+          "sizes": "192x192",
+          "type": "image/png"
+        }
+      ]
     },
     {
-      "name": "ICT Tips",
-      "short_name": "ICT Tips",
-      "description": "Get ICT Tips",
-      "url": "./index.html?topic=ict"
+      "name": "Scan with Lens",
+      "short_name": "Lens",
+      "description": "Scan homework with SmartTech Lens",
+      "url": "./index.html",
+      "icons": [
+        {
+          "src": "favicon.png",
+          "sizes": "192x192",
+          "type": "image/png"
+        }
+      ]
     }
-  ]
+  ],
+  "screenshots": [
+    {
+      "src": "favicon.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "form_factor": "narrow"
+    }
+  ],
+  "prefer_related_applications": false
 }
