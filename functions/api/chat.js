@@ -1,61 +1,34 @@
+
 /**
- * ============================================================
- * SMARTTECH AI — MAIN CHAT API
- * Cloudflare Pages Functions
- * ============================================================
+ * SMARTTECH AI
+ * Cloudflare Pages Backend
+ * Version 2.0
  *
- * FEATURES
- * - Automatic and manual AI model selection
- * - Five AI providers
- * - Automatic fallback when a provider fails
- * - Conversation history
- * - Wikipedia and OpenAlex research
- * - APA, MLA, Harvard, Chicago and Vancouver references
- * - English, Swahili, French and Lingala
- * - Weather, date and time utilities
- * - Request validation
- * - CORS protection
+ * AI PROVIDERS:
+ * 1. Google Gemini
+ * 2. DeepSeek
+ * 3. Groq
+ * 4. Mistral
+ * 5. Cohere
  *
- * REQUEST:
- * {
- *   "messages": [
- *     { "role": "user", "content": "Hello" }
- *   ],
- *   "lang": "en",
- *   "timezone": "Africa/Nairobi",
- *   "model": "auto"
- * }
+ * MODES:
+ * - Automatic provider selection
+ * - Manual provider selection
  *
- * MODEL OPTIONS:
- * auto
- * gemini
- * deepseek
- * groq
- * mistral
- * cohere
+ * FEATURES:
+ * - Conversation memory
+ * - Web research
+ * - Academic references
+ * - Weather
+ * - Date and time
+ * - Language support
  *
- * RESPONSE:
- * {
- *   "reply": "AI response",
- *   "provider": "groq",
- *   "mode": "auto"
- * }
- *
- * CLOUDFLARE SECRETS:
+ * Required Cloudflare secrets:
  * GEMINI_API_KEY
  * DEEPSEEK_API_KEY
  * GROQ_API_KEY
  * MISTRAL_API_KEY
  * COHERE_API_KEY
- *
- * OPTIONAL ENVIRONMENT VARIABLES:
- * ALLOWED_ORIGINS
- * GEMINI_MODEL
- * DEEPSEEK_MODEL
- * GROQ_MODEL
- * MISTRAL_MODEL
- * COHERE_MODEL
- * ============================================================
  */
 
 const PROVIDERS = {
@@ -96,15 +69,15 @@ const PROVIDERS = {
 
 const PROVIDER_NAMES = Object.keys(PROVIDERS);
 
-const DEFAULT_TIMEOUT_MS = 12000;
-const MAX_MESSAGES = 20;
-const MAX_MESSAGE_LENGTH = 12000;
-const MAX_TOTAL_HISTORY_LENGTH = 40000;
+const DEFAULT_TIMEOUT_MS = 15000;
+const MAX_MESSAGES = 40;
+const MAX_MESSAGE_LENGTH = 20000;
+const MAX_TOTAL_HISTORY_LENGTH = 60000;
 
 
-// ============================================================
+// ========================================================
 // 1. HTTP AND SECURITY
-// ============================================================
+// ========================================================
 
 function getAllowedOrigins(env) {
   return String(env.ALLOWED_ORIGINS || "")
@@ -145,20 +118,16 @@ function jsonResponse(data, status, corsHeaders) {
 }
 
 function reply(text, status = 200, corsHeaders = {}, extra = {}) {
-  return jsonResponse(
-    {
-      reply: text,
-      ...extra,
-    },
-    status,
-    corsHeaders
-  );
+  return jsonResponse({
+    reply: text,
+    ...extra,
+  }, status, corsHeaders);
 }
 
 
-// ============================================================
-// 2. REQUEST VALIDATION
-// ============================================================
+// ========================================================
+// 2. MESSAGE VALIDATION
+// ========================================================
 
 function validateMessages(input) {
   if (!Array.isArray(input) || input.length === 0) {
@@ -194,7 +163,7 @@ function validateMessages(input) {
 
     if (message.content.length > MAX_MESSAGE_LENGTH) {
       throw new Error(
-        "A message is too long. Please shorten it and try again."
+        "A message is too long. Please shorten it."
       );
     }
 
@@ -248,9 +217,9 @@ function normalizeModel(value) {
 }
 
 
-// ============================================================
+// ========================================================
 // 3. RESEARCH ENGINE
-// ============================================================
+// ========================================================
 
 function cleanResearchQuery(query) {
   return query
@@ -268,17 +237,33 @@ async function fetchJson(url, timeoutMs = 5000, headers = {}) {
     signal: AbortSignal.timeout(timeoutMs),
   });
 
-  if (!response.ok) {
-    return null;
-  }
+  if (!response.ok) return null;
 
   return response.json();
 }
 
+function reconstructAbstract(invertedIndex) {
+  if (!invertedIndex || typeof invertedIndex !== "object") {
+    return "";
+  }
 
-// ============================================================
-// 4. WIKIPEDIA RESEARCH
-// ============================================================
+  const words = [];
+
+  for (const [word, positions] of Object.entries(invertedIndex)) {
+    if (!Array.isArray(positions)) continue;
+
+    for (const position of positions) {
+      if (
+        Number.isInteger(position) &&
+        position >= 0
+      ) {
+        words[position] = word;
+      }
+    }
+  }
+
+  return words.filter(Boolean).join(" ").slice(0, 900);
+}
 
 async function getWikipediaSource(query) {
   try {
@@ -290,7 +275,7 @@ async function getWikipediaSource(query) {
       `https://en.wikipedia.org/api/rest_v1/page/summary/${encoded}`,
       4500,
       {
-        "User-Agent": "SmartTechAI/1.0 (educational assistant)",
+        "User-Agent": "SmartTechAI/2.0 (educational assistant)",
       }
     );
 
@@ -305,14 +290,10 @@ async function getWikipediaSource(query) {
 
       const title = search?.query?.search?.[0]?.title;
 
-      if (!title) {
-        return null;
-      }
+      if (!title) return null;
 
       data = await fetchJson(
-        `https://en.wikipedia.org/api/rest_v1/page/summary/${encodeURIComponent(
-          title.replace(/ /g, "_")
-        )}`,
+        `https://en.wikipedia.org/api/rest_v1/page/summary/${encodeURIComponent(title.replace(/ /g, "_"))}`,
         4500
       );
     }
@@ -340,49 +321,12 @@ async function getWikipediaSource(query) {
   }
 }
 
-
-// ============================================================
-// 5. OPENALEX ACADEMIC RESEARCH
-// ============================================================
-
-function reconstructAbstract(invertedIndex) {
-  if (
-    !invertedIndex ||
-    typeof invertedIndex !== "object"
-  ) {
-    return "";
-  }
-
-  const words = [];
-
-  for (const [word, positions] of Object.entries(invertedIndex)) {
-    if (!Array.isArray(positions)) {
-      continue;
-    }
-
-    for (const position of positions) {
-      if (
-        Number.isInteger(position) &&
-        position >= 0
-      ) {
-        words[position] = word;
-      }
-    }
-  }
-
-  return words
-    .filter(Boolean)
-    .join(" ")
-    .slice(0, 900);
-}
-
 async function getOpenAlexSources(query) {
   try {
     const params = new URLSearchParams({
       search: query,
       "per-page": "3",
-      select:
-        "title,doi,publication_year,authorships,primary_location,abstract_inverted_index",
+      select: "title,doi,publication_year,authorships,primary_location,abstract_inverted_index",
     });
 
     const data = await fetchJson(
@@ -394,55 +338,45 @@ async function getOpenAlexSources(query) {
       return [];
     }
 
-    return data.results
-      .slice(0, 2)
-      .map(work => {
-        const authors = (
-          work.authorships || []
-        )
-          .slice(0, 3)
-          .map(item => item.author?.display_name)
-          .filter(Boolean)
-          .join(", ");
+    return data.results.slice(0, 2).map(work => {
+      const authors = (work.authorships || [])
+        .slice(0, 3)
+        .map(item => item.author?.display_name)
+        .filter(Boolean)
+        .join(", ");
 
-        const doi = work.doi
-          ? work.doi.startsWith("http")
+      const doi = work.doi
+        ? (
+          work.doi.startsWith("http")
             ? work.doi
             : `https://doi.org/${work.doi}`
-          : "";
+        )
+        : "";
 
-        return {
-          source:
-            work.primary_location?.source?.display_name ||
-            "Academic publication",
+      return {
+        source:
+          work.primary_location?.source?.display_name ||
+          "Academic publication",
 
-          title:
-            work.title || "Untitled academic work",
+        title: work.title || "Untitled academic work",
 
-          text: reconstructAbstract(
-            work.abstract_inverted_index
-          ),
+        text: reconstructAbstract(
+          work.abstract_inverted_index
+        ),
 
-          url: doi,
+        url: doi,
 
-          authors:
-            authors || "Authors not listed",
+        authors: authors || "Authors not listed",
 
-          year:
-            work.publication_year || null,
-        };
-      })
-      .filter(source => source.text || source.url);
+        year: work.publication_year || null,
+      };
+
+    }).filter(source => source.text || source.url);
 
   } catch {
     return [];
   }
 }
-
-
-// ============================================================
-// 6. COMBINED RESEARCH
-// ============================================================
 
 async function research(query) {
   const cleanedQuery = cleanResearchQuery(query);
@@ -473,32 +407,19 @@ async function research(query) {
 }
 
 
-// ============================================================
-// 7. REFERENCE MANAGEMENT
-// ============================================================
+// ========================================================
+// 4. ACADEMIC REFERENCES
+// ========================================================
 
 function wantsReferences(text) {
-  return /reference|bibliography|citation|\bcite\b|apa|mla|harvard|chicago|vancouver|give.*source|show.*source/i.test(
-    text
-  );
+  return /reference|bibliography|citation|\bcite\b|apa|mla|harvard|chicago|vancouver|give.*source|show.*source/i.test(text);
 }
 
 function referenceFormat(text) {
-  if (/\bmla\b/i.test(text)) {
-    return "MLA";
-  }
-
-  if (/harvard/i.test(text)) {
-    return "HARVARD";
-  }
-
-  if (/chicago/i.test(text)) {
-    return "CHICAGO";
-  }
-
-  if (/vancouver/i.test(text)) {
-    return "VANCOUVER";
-  }
+  if (/\bmla\b/i.test(text)) return "MLA";
+  if (/harvard/i.test(text)) return "HARVARD";
+  if (/chicago/i.test(text)) return "CHICAGO";
+  if (/vancouver/i.test(text)) return "VANCOUVER";
 
   return "APA";
 }
@@ -513,20 +434,11 @@ function formatReferences(sources, format) {
   };
 
   const entries = sources.map(source => {
-    const author =
-      source.authors || "Author not listed";
-
-    const year =
-      source.year || "n.d.";
-
-    const title =
-      source.title || "Untitled source";
-
-    const publication =
-      source.source || "";
-
-    const url =
-      source.url || "";
+    const author = source.authors || "Author not listed";
+    const year = source.year || "n.d.";
+    const title = source.title || "Untitled source";
+    const publication = source.source || "";
+    const url = source.url || "";
 
     if (format === "MLA") {
       return `${author}. “${title}.” ${publication}, ${year}${url ? `, ${url}` : ""}.`;
@@ -547,44 +459,35 @@ function formatReferences(sources, format) {
     return `${author}. (${year}). ${title}. ${publication}.${url ? ` ${url}` : ""}`;
   });
 
-  return `\n\n${labels[format] || labels.APA}:\n${entries
-    .map((entry, index) => `${index + 1}. ${entry}`)
-    .join("\n")}`;
+  return `\n\n${labels[format] || labels.APA}:\n${entries.map((entry, index) => `${index + 1}. ${entry}`).join("\n")}`;
 }
 
 
-// ============================================================
-// 8. INTELLIGENT AI MODEL SELECTION
-// ============================================================
+// ========================================================
+// 5. AUTOMATIC PROVIDER ROUTING
+// ========================================================
 
 function chooseProviderOrder(query) {
   const text = query.toLowerCase();
 
   let preferred = "groq";
 
-  // Programming and technical questions
   if (
     /\b(code|coding|program|javascript|python|debug|algorithm|sql)\b/.test(text)
   ) {
     preferred = "deepseek";
-  }
 
-  // Writing and creative tasks
-  else if (
+  } else if (
     /\b(essay|write|rewrite|story|email|letter|proposal|creative)\b/.test(text)
   ) {
     preferred = "mistral";
-  }
 
-  // Academic research
-  else if (
+  } else if (
     /\b(research|academic|journal|paper|study|citation|reference)\b/.test(text)
   ) {
     preferred = "gemini";
-  }
 
-  // Language tasks
-  else if (
+  } else if (
     /\b(swahili|kiswahili|lingala|french|translate|translation)\b/.test(text)
   ) {
     preferred = "mistral";
@@ -592,16 +495,9 @@ function chooseProviderOrder(query) {
 
   return [
     preferred,
-    ...PROVIDER_NAMES.filter(
-      name => name !== preferred
-    ),
+    ...PROVIDER_NAMES.filter(name => name !== preferred),
   ];
 }
-
-
-// ============================================================
-// 9. PROVIDER MODEL CONFIGURATION
-// ============================================================
 
 function getProviderModel(provider, env) {
   const envNames = {
@@ -623,25 +519,28 @@ function getProviderModel(provider, env) {
 }
 
 
-// ============================================================
-// 10. GEMINI INTEGRATION
-// ============================================================
+// ========================================================
+// 6. GEMINI INTEGRATION
+// ========================================================
 
 async function callGemini(
   provider,
-  apiKey,
+  env,
   model,
+  apiKey,
   systemPrompt,
-  history
+  history,
+  timeout
 ) {
-  const prompt = [
-    systemPrompt,
-    "",
-    ...history.map(
-      message =>
-        `${message.role}: ${message.content}`
-    ),
-  ].join("\n\n");
+  const contents = history.map(message => ({
+    role: message.role === "assistant" ? "model" : "user",
+
+    parts: [
+      {
+        text: message.content,
+      },
+    ],
+  }));
 
   const url =
     `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent?key=${encodeURIComponent(apiKey)}`;
@@ -654,26 +553,23 @@ async function callGemini(
     },
 
     body: JSON.stringify({
-      contents: [
-        {
-          role: "user",
-          parts: [
-            {
-              text: prompt,
-            },
-          ],
-        },
-      ],
+      systemInstruction: {
+        parts: [
+          {
+            text: systemPrompt,
+          },
+        ],
+      },
+
+      contents,
 
       generationConfig: {
         temperature: 0.2,
-        maxOutputTokens: 1400,
+        maxOutputTokens: 3000,
       },
     }),
 
-    signal: AbortSignal.timeout(
-      DEFAULT_TIMEOUT_MS
-    ),
+    signal: timeout,
   });
 
   if (!response.ok) {
@@ -697,16 +593,17 @@ async function callGemini(
 }
 
 
-// ============================================================
-// 11. COHERE INTEGRATION
-// ============================================================
+// ========================================================
+// 7. COHERE INTEGRATION
+// ========================================================
 
 async function callCohere(
   provider,
-  apiKey,
   model,
+  apiKey,
   systemPrompt,
-  history
+  history,
+  timeout
 ) {
   const response = await fetch(provider.url, {
     method: "POST",
@@ -732,12 +629,10 @@ async function callCohere(
       ],
 
       temperature: 0.2,
-      max_tokens: 1400,
+      max_tokens: 3000,
     }),
 
-    signal: AbortSignal.timeout(
-      DEFAULT_TIMEOUT_MS
-    ),
+    signal: timeout,
   });
 
   if (!response.ok) {
@@ -750,14 +645,11 @@ async function callCohere(
 
   const content = data.message?.content;
 
-  const answer =
-    typeof content === "string"
-      ? content
-      : Array.isArray(content)
-        ? content
-            .map(part => part.text || "")
-            .join("")
-        : "";
+  const answer = typeof content === "string"
+    ? content
+    : Array.isArray(content)
+      ? content.map(part => part.text || "").join("")
+      : "";
 
   if (answer.trim().length < 2) {
     throw new Error("cohere: empty response");
@@ -767,17 +659,18 @@ async function callCohere(
 }
 
 
-// ============================================================
-// 12. OPENAI-COMPATIBLE PROVIDERS
-// DeepSeek, Groq and Mistral
-// ============================================================
+// ========================================================
+// 8. OPENAI-COMPATIBLE PROVIDERS
+// DEEPSEEK, GROQ AND MISTRAL
+// ========================================================
 
 async function callCompatibleProvider(
   provider,
-  apiKey,
   model,
+  apiKey,
   systemPrompt,
-  history
+  history,
+  timeout
 ) {
   const response = await fetch(provider.url, {
     method: "POST",
@@ -800,12 +693,10 @@ async function callCompatibleProvider(
       ],
 
       temperature: 0.2,
-      max_tokens: 1400,
+      max_tokens: 3000,
     }),
 
-    signal: AbortSignal.timeout(
-      DEFAULT_TIMEOUT_MS
-    ),
+    signal: timeout,
   });
 
   if (!response.ok) {
@@ -816,8 +707,7 @@ async function callCompatibleProvider(
 
   const data = await response.json();
 
-  const answer =
-    data.choices?.[0]?.message?.content;
+  const answer = data.choices?.[0]?.message?.content;
 
   if (
     typeof answer !== "string" ||
@@ -832,9 +722,9 @@ async function callCompatibleProvider(
 }
 
 
-// ============================================================
-// 13. UNIFIED PROVIDER CALLER
-// ============================================================
+// ========================================================
+// 9. UNIFIED PROVIDER CONNECTION
+// ========================================================
 
 async function callProvider(
   provider,
@@ -850,44 +740,49 @@ async function callProvider(
     );
   }
 
-  const model = getProviderModel(
-    provider,
-    env
+  const model = getProviderModel(provider, env);
+
+  const timeout = AbortSignal.timeout(
+    DEFAULT_TIMEOUT_MS
   );
 
   if (provider.name === "gemini") {
     return callGemini(
       provider,
-      apiKey,
+      env,
       model,
+      apiKey,
       systemPrompt,
-      history
+      history,
+      timeout
     );
   }
 
   if (provider.name === "cohere") {
     return callCohere(
       provider,
-      apiKey,
       model,
+      apiKey,
       systemPrompt,
-      history
+      history,
+      timeout
     );
   }
 
   return callCompatibleProvider(
     provider,
-    apiKey,
     model,
+    apiKey,
     systemPrompt,
-    history
+    history,
+    timeout
   );
 }
 
 
-// ============================================================
-// 14. AUTOMATIC AND MANUAL AI MODES
-// ============================================================
+// ========================================================
+// 10. AI ROUTING ENGINE
+// ========================================================
 
 async function askAI(
   env,
@@ -896,20 +791,11 @@ async function askAI(
   systemPrompt,
   history
 ) {
-  /*
-   * AUTOMATIC MODE:
-   * Select the preferred provider based on the task.
-   * If it fails, try the next configured provider.
-   *
-   * MANUAL MODE:
-   * Use only the provider selected by the user.
-   * Never silently switch to another provider.
-   */
+  const mode = requestedModel || "auto";
 
-  const order =
-    requestedModel === "auto"
-      ? chooseProviderOrder(query)
-      : [requestedModel];
+  const order = mode === "auto"
+    ? chooseProviderOrder(query)
+    : [mode];
 
   const errors = [];
 
@@ -917,7 +803,7 @@ async function askAI(
     const provider = PROVIDERS[providerName];
 
     if (!provider) {
-      continue;
+      throw new Error("Invalid AI provider.");
     }
 
     try {
@@ -928,20 +814,33 @@ async function askAI(
         history
       );
 
+      if (!answer || !answer.trim()) {
+        throw new Error("Empty AI response.");
+      }
+
       return {
-        answer,
+        answer: answer.trim(),
         provider: providerName,
+        mode,
       };
 
     } catch (error) {
-      errors.push(
-        `${providerName}: ${error?.message || "request failed"}`
+      console.error(
+        `SmartTech AI provider failure (${providerName}):`,
+        error?.message || "Unknown error"
       );
+
+      errors.push(providerName);
+
+      // Manual selection never switches providers.
+      if (mode !== "auto") {
+        throw error;
+      }
     }
   }
 
   console.error(
-    "SmartTech AI: all selected providers failed",
+    "SmartTech AI: all automatic provider attempts failed.",
     errors
   );
 
@@ -951,41 +850,35 @@ async function askAI(
 }
 
 
-// ============================================================
-// 15. DATE AND TIME UTILITIES
-// ============================================================
+// ========================================================
+// 11. DATE AND TIME
+// ========================================================
 
 function getDateTime(timezone) {
   const now = new Date();
 
   return {
-    time: now.toLocaleTimeString(
-      "en-KE",
-      {
-        hour: "2-digit",
-        minute: "2-digit",
-        hour12: true,
-        timeZone: timezone,
-      }
-    ),
+    time: now.toLocaleTimeString("en-KE", {
+      hour: "2-digit",
+      minute: "2-digit",
+      hour12: true,
+      timeZone: timezone,
+    }),
 
-    date: now.toLocaleDateString(
-      "en-KE",
-      {
-        weekday: "long",
-        day: "numeric",
-        month: "long",
-        year: "numeric",
-        timeZone: timezone,
-      }
-    ),
+    date: now.toLocaleDateString("en-KE", {
+      weekday: "long",
+      day: "numeric",
+      month: "long",
+      year: "numeric",
+      timeZone: timezone,
+    }),
   };
 }
 
 
-// ============================================================
-// 16. WEATHER INTEGRATION
-// ============================================================
+// ========================================================
+// 12. WEATHER
+// ========================================================
 
 async function getWeather(latitude, longitude) {
   const url = new URL(
@@ -1011,9 +904,7 @@ async function getWeather(latitude, longitude) {
     5000
   );
 
-  if (!data?.current) {
-    return null;
-  }
+  if (!data?.current) return null;
 
   return (
     `Weather: ${data.current.temperature_2m}°C, ` +
@@ -1026,9 +917,9 @@ async function getWeather(latitude, longitude) {
 }
 
 
-// ============================================================
-// 17. RESPONSE CLEANUP
-// ============================================================
+// ========================================================
+// 13. RESPONSE CLEANUP
+// ========================================================
 
 function stripUnwantedEnding(text) {
   return text
@@ -1038,12 +929,12 @@ function stripUnwantedEnding(text) {
     .replace(/\n*Do you want.*$/is, "")
 
     .replace(
-      /as (an? )?(Gemini|DeepSeek|Groq|Mistral|Cohere|Meta AI|ChatGPT|Claude)[^.\n]*[.\n]/gi,
+      /as (an? )?(Gemini|DeepSeek|Groq|Mistral|Cohere|Meta AI|ChatGPT|Claude)[^\.\n]*[\.\n]/gi,
       ""
     )
 
     .replace(
-      /I am (Gemini|DeepSeek|Groq|Mistral|Cohere|Meta AI|ChatGPT|Claude)[^.\n]*[.\n]/gi,
+      /I am (Gemini|DeepSeek|Groq|Mistral|Cohere|Meta AI|ChatGPT|Claude)[^\.\n]*[\.\n]/gi,
       ""
     )
 
@@ -1051,9 +942,9 @@ function stripUnwantedEnding(text) {
 }
 
 
-// ============================================================
-// 18. MAIN CLOUDFLARE HANDLER
-// ============================================================
+// ========================================================
+// 14. MAIN CLOUDFLARE PAGES HANDLER
+// ========================================================
 
 export async function onRequest(context) {
   const { request, env } = context;
@@ -1063,7 +954,7 @@ export async function onRequest(context) {
     env
   );
 
-  // Handle browser preflight requests
+  // OPTIONS
   if (request.method === "OPTIONS") {
     return new Response(null, {
       status: 204,
@@ -1071,7 +962,7 @@ export async function onRequest(context) {
     });
   }
 
-  // Only accept POST requests
+  // POST ONLY
   if (request.method !== "POST") {
     return reply(
       "Method not allowed. Use POST.",
@@ -1083,7 +974,7 @@ export async function onRequest(context) {
     );
   }
 
-  // Check allowed origins
+  // ORIGIN VALIDATION
   const origin = request.headers.get("Origin");
 
   const allowedOrigins = getAllowedOrigins(env);
@@ -1103,7 +994,7 @@ export async function onRequest(context) {
     );
   }
 
-  // Request size protection
+  // PAYLOAD SIZE
   const contentLength = Number(
     request.headers.get("Content-Length") || 0
   );
@@ -1120,11 +1011,6 @@ export async function onRequest(context) {
   }
 
   try {
-
-    // --------------------------------------------------------
-    // READ REQUEST
-    // --------------------------------------------------------
-
     const body = await request.json();
 
     const messages = validateMessages(
@@ -1146,11 +1032,7 @@ export async function onRequest(context) {
       body.model || body.provider
     );
 
-
-    // --------------------------------------------------------
-    // VALIDATE MODEL
-    // --------------------------------------------------------
-
+    // MODEL VALIDATION
     if (
       requestedModel !== "auto" &&
       !PROVIDERS[requestedModel]
@@ -1165,11 +1047,7 @@ export async function onRequest(context) {
       );
     }
 
-
-    // --------------------------------------------------------
-    // DATE AND TIME
-    // --------------------------------------------------------
-
+    // TIMEZONE
     const timezone = safeTimezone(
       body.timezone
     );
@@ -1178,6 +1056,7 @@ export async function onRequest(context) {
       timezone
     );
 
+    // DIRECT TIME RESPONSE
     if (
       /^(what.*time|time now|current time)/i.test(
         normalizedMessage
@@ -1193,6 +1072,7 @@ export async function onRequest(context) {
       );
     }
 
+    // DIRECT DATE RESPONSE
     if (
       /^(what.*date|date today|today.*date)/i.test(
         normalizedMessage
@@ -1208,18 +1088,21 @@ export async function onRequest(context) {
       );
     }
 
-
-    // --------------------------------------------------------
     // GREETINGS
-    // --------------------------------------------------------
-
     if (
       /^(hi|hello|hey|habari)$/i.test(
         normalizedMessage
       )
     ) {
+      const greeting = {
+        en: "Hello! Welcome to SmartTech AI. How can I help you today?",
+        sw: "Habari! Karibu SmartTech AI. Naweza kukusaidiaje leo?",
+        fr: "Bonjour ! Bienvenue sur SmartTech AI. Comment puis-je vous aider ?",
+        ln: "Mbote! Boyei malamu na SmartTech AI. Ndenge nini nakoki kosalisa yo?",
+      };
+
       return reply(
-        "Hello! Welcome to SmartTech AI. How can I help you today?",
+        greeting[language] || greeting.en,
         200,
         corsHeaders,
         {
@@ -1228,11 +1111,7 @@ export async function onRequest(context) {
       );
     }
 
-
-    // --------------------------------------------------------
     // WEATHER
-    // --------------------------------------------------------
-
     if (
       /weather|will it rain|forecast/i.test(
         normalizedMessage
@@ -1268,17 +1147,16 @@ export async function onRequest(context) {
 
         } catch (error) {
           console.warn(
-            "SmartTech AI weather lookup failed:",
+            "Weather lookup failed:",
             error?.message || "unknown error"
           );
         }
       }
     }
 
-
-    // --------------------------------------------------------
-    // RESEARCH
-    // --------------------------------------------------------
+    // ====================================================
+    // 15. RESEARCH
+    // ====================================================
 
     let sources = [];
 
@@ -1286,22 +1164,18 @@ export async function onRequest(context) {
       sources = await Promise.race([
         research(lastMessage),
 
-        new Promise(resolve => {
-          setTimeout(
-            () => resolve([]),
-            6500
-          );
-        }),
+        new Promise(resolve =>
+          setTimeout(() => resolve([]), 6500)
+        ),
       ]);
 
     } catch {
       sources = [];
     }
 
-
-    // --------------------------------------------------------
-    // LANGUAGE CONFIGURATION
-    // --------------------------------------------------------
+    // ====================================================
+    // 16. LANGUAGE INSTRUCTIONS
+    // ====================================================
 
     const languageInstructions = {
       sw: "Answer only in Swahili.",
@@ -1314,86 +1188,101 @@ export async function onRequest(context) {
       languageInstructions[language] ||
       languageInstructions.en;
 
-
-    // --------------------------------------------------------
-    // RESEARCH CONTEXT
-    // --------------------------------------------------------
+    // ====================================================
+    // 17. RESEARCH CONTEXT
+    // ====================================================
 
     const researchContext = sources.length
-      ? sources
-          .map((source, index) =>
-            `[${index + 1}] ${source.source} — ${source.title}\n${source.text}\nURL: ${source.url || "Not available"}`
-          )
-          .join("\n\n")
+      ? sources.map((source, index) =>
+          `[${index + 1}] ${source.source} — ${source.title}\n${source.text}\nURL: ${source.url || "Not available"}`
+        ).join("\n\n")
 
       : "No external research results were retrieved for this question.";
 
-
-    // --------------------------------------------------------
-    // SYSTEM PROMPT
-    // --------------------------------------------------------
+    // ====================================================
+    // 18. SMARTTECH AI SYSTEM PROMPT
+    // ====================================================
 
     const systemPrompt = `
-You are SmartTech AI, a helpful, accurate and responsible study and general-purpose assistant.
+You are SmartTech AI, a professional, accurate,
+helpful and responsible study and general-purpose assistant.
 
 ${languageInstruction}
+
+IDENTITY:
+- Your name is SmartTech AI.
+- Be professional, clear, friendly and informative.
+- Never claim to be another AI assistant.
+- Do not expose internal provider names or API details.
 
 RESPONSE GUIDELINES:
 
 1. Answer the user's actual question directly and accurately.
 
-2. For a simple definition, normally use 1–2 sentences.
+2. For simple definitions, normally use 1–2 sentences.
 
-3. For a short explanation, normally use 3–5 sentences.
+3. For short explanations, normally use 3–5 sentences.
 
-4. Expand when the user requests details, steps, examples or points.
+4. Expand when the user requests detail, steps, examples or points.
 
-5. Use conversation history to understand follow-up questions and references to earlier topics.
+5. Use conversation history to understand follow-up questions
+   and references to earlier topics.
 
-6. Treat retrieved research as supporting material, not unquestionable truth.
+6. For academic questions, provide accurate explanations,
+   relevant equations, calculations and examples.
 
-7. Do not claim that a source says something absent from its supplied text.
+7. For mathematical and physics problems, show the necessary
+   formulas, substitutions, working and final answers.
 
-8. Never invent statistics, quotations, publication details, dates or URLs.
+8. For programming questions, provide clean, functional,
+   well-organized code and explain important sections.
 
-9. If evidence is uncertain or incomplete, say so clearly.
+9. For research, distinguish verified information from
+   uncertain or incomplete evidence.
 
-10. Do not claim to have browsed or verified something unless the supplied research supports that claim.
+10. Never invent statistics, quotations, publication details,
+    dates or URLs.
 
-11. Do not mention provider names, API services or internal implementation details.
+11. Treat retrieved research as supporting material,
+    not unquestionable truth.
 
-12. Use readable formatting. Use headings and lists when they improve clarity.
+12. Never claim to have browsed or verified something
+    unless the supplied research supports that claim.
 
-13. Do not add references unless the user asks for sources or citations.
+13. Use readable formatting. Use headings and lists
+    when they improve clarity.
 
-14. Do not append generic invitations or repetitive follow-up questions.
+14. Do not add references unless the user asks for
+    sources or citations.
 
-15. If the user requests an image or document, do not pretend a file has been generated unless the frontend has a working generation feature.
+15. Do not append generic invitations or repetitive
+    follow-up questions.
+
+16. If the user requests an image or document, do not
+    fabricate a generated file or image URL.
 
 RETRIEVED RESEARCH:
 
 ${researchContext}
 `;
 
+    // ====================================================
+    // 19. CONVERSATION HISTORY
+    // ====================================================
 
-    // --------------------------------------------------------
-    // CONVERSATION HISTORY
-    // --------------------------------------------------------
-
-    const history = messages
-      .slice(-12)
-      .map(message => ({
+    const history = messages.slice(-12).map(
+      message => ({
         role: message.role,
         content: message.content.slice(
           0,
           MAX_MESSAGE_LENGTH
         ),
-      }));
+      })
+    );
 
-
-    // --------------------------------------------------------
-    // CALL AI
-    // --------------------------------------------------------
+    // ====================================================
+    // 20. AI RESPONSE
+    // ====================================================
 
     let result;
 
@@ -1407,14 +1296,13 @@ ${researchContext}
       );
 
     } catch (error) {
-
       console.error(
         "SmartTech AI request failed:",
         error?.message || "unknown error"
       );
 
       return reply(
-        "SmartTech AI is temporarily unable to reach an AI provider. Please try again shortly.",
+        "SmartTech AI is temporarily unable to reach the selected AI provider. Please try again shortly.",
         503,
         corsHeaders,
         {
@@ -1424,10 +1312,9 @@ ${researchContext}
       );
     }
 
-
-    // --------------------------------------------------------
-    // CLEAN AI RESPONSE
-    // --------------------------------------------------------
+    // ====================================================
+    // 21. CLEAN RESPONSE
+    // ====================================================
 
     let answer = stripUnwantedEnding(
       result.answer
@@ -1446,15 +1333,11 @@ ${researchContext}
       );
     }
 
+    // ====================================================
+    // 22. REFERENCES
+    // ====================================================
 
-    // --------------------------------------------------------
-    // REFERENCES
-    // --------------------------------------------------------
-
-    if (
-      wantsReferences(normalizedMessage)
-    ) {
-
+    if (wantsReferences(normalizedMessage)) {
       answer = answer
         .replace(/\n*References.*$/is, "")
         .replace(/\n*Sources:.*$/is, "")
@@ -1472,7 +1355,6 @@ ${researchContext}
       }
 
     } else {
-
       answer = answer
         .replace(/\n*📚 Sources:.*$/is, "")
         .replace(/\n*Sources:.*$/is, "")
@@ -1480,10 +1362,9 @@ ${researchContext}
         .trim();
     }
 
-
-    // --------------------------------------------------------
-    // FINAL RESPONSE
-    // --------------------------------------------------------
+    // ====================================================
+    // 23. SUCCESS RESPONSE
+    // ====================================================
 
     return reply(
       answer,
@@ -1498,15 +1379,14 @@ ${researchContext}
   } catch (error) {
 
     console.error(
-      "SmartTech AI validation/handler error:",
+      "SmartTech AI handler error:",
       error?.message || "unknown error"
     );
 
     const message =
       error instanceof SyntaxError
         ? "Invalid JSON request body."
-        : error?.message ||
-          "The request could not be processed.";
+        : error?.message || "The request could not be processed.";
 
     return reply(
       message,
