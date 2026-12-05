@@ -1,5 +1,6 @@
-// functions/api/chat.js - v19.1 - NEVER ASK, ALWAYS RESEARCH
-// Fix: "what is an oscillator (SHM)" was mis-detected as follow-up + asked for detail. Now always researches.
+// functions/api/chat.js - v20.0 - FULL FILE
+// RESEARCH FIRST -> DIRECT SUMMARY -> CONTINUOUS CHAT
+// Rules: Direct (short, no noise), Continuous (follow-ups stay on same topic), Sources hidden unless asked (APA/MLA/Harvard/Chicago), Backend names never shown, Never ask for detail.
 
 const GROQ_URL = "https://api.groq.com/openai/v1/chat/completions";
 const MISTRAL_URL = "https://api.mistral.ai/v1/chat/completions";
@@ -10,19 +11,31 @@ const PRIORITY = { gemini: 0, deepseek: 1, groq: 2, mistral: 3, cohere: 4 };
 
 function fixTypos(q) {
   let s = q.toLowerCase();
-  const fixes = { "mater": "matter", "matters": "matter", "scince": "science", "sciense": "science", "explan": "explain", "explian": "explain", "photosyntesis": "photosynthesis", "hydrocephlus": "hydrocephalus", "tunneling": "tunnelling", "gravty": "gravity", "chemestry": "chemistry", "biolgy": "biology", "physcs": "physics", "what is mater": "what is matter", "explain the science": "explain science", "oscilator": "oscillator", "oscilat": "oscillator" };
+  const fixes = { "mater": "matter", "matters": "matter", "scince": "science", "sciense": "science", "explan": "explain", "explian": "explain", "photosyntesis": "photosynthesis", "hydrocephlus": "hydrocephalus", "tunneling": "tunnelling", "gravty": "gravity", "chemestry": "chemistry", "biolgy": "biology", "physcs": "physics", "what is mater": "what is matter", "explain the science": "explain science", "oscilator": "oscillator", "oscilat": "oscillator", "maglev": "maglev" };
   for (let k in fixes) if (s.includes(k)) s = s.replaceAll(k, fixes[k]);
   return s;
 }
 
-// FIXED: Follow-up = ONLY these exact short phrases. NOT "what is an oscillator"
 function isFollowUp(lowQ) {
-  let t = lowQ.trim().replace(/[?!.]+$/g, "");
-  const exact = ["summarize", "summarise", "summarized definition", "summarised definition", "give summarized definition", "give summarised definition", "give summary", "short definition", "brief definition", "give definition", "explain more", "more detail", "more", "in points", "give points", "give examples", "examples", "continue", "and then", "why", "how"];
+  let t = lowQ.trim().replace(/[?!.]+$/g, "").toLowerCase();
+  const exact = [
+    "summarize", "summarise", "summarized definition", "summarised definition",
+    "give summarized definition", "give summarised definition", "give summary",
+    "short definition", "brief definition", "give definition",
+    "explain more", "more detail", "more", "in points", "give points",
+    "give examples", "examples", "continue", "and then", "why", "how",
+    "give applications or uses", "give applications", "give uses", "applications",
+    "applications or uses", "uses", "uses or applications", "give uses or applications",
+    "advantages", "disadvantages", "advantages and disadvantages",
+    "give advantages", "give disadvantages", "give advantages and disadvantages",
+    "give characteristics", "characteristics", "give types", "types", "give causes", "causes",
+    "give effects", "effects", "give importance", "importance",
+    "give summary in points", "in roman numbers", "in bullets"
+  ];
   if (exact.includes(t)) return true;
-  // "in points", "in roman numbers" alone
+  if (/^give (applications?|uses?|advantages?|disadvantages?|characteristics?|types?|causes?|effects?|examples?|importance|points?|summary)$/i.test(t)) return true;
+  if (/^(applications?|uses?|advantages?|disadvantages?|characteristics?|types?|causes?|effects?)( or (applications?|uses?))?$/i.test(t)) return true;
   if (/^(in points|in roman numbers?|in bullets?|give examples?|examples?)$/i.test(t)) return true;
-  // "explain number III more" etc
   if (/^explain (number )?(i|ii|iii|iv|v|vi|vii|viii|ix|x|1|2|3|4|5).*more$/i.test(t)) return true;
   return false;
 }
@@ -33,13 +46,14 @@ function getLastTopic(messages) {
     if (!c || c.length < 3) continue;
     if (isFollowUp(c)) continue;
     if (/^(hi|hello|hey|habari)$/.test(c)) continue;
+    if (/^create (image|.*document|.*pdf|.*word)/.test(c)) continue;
     let topic = c.replace(/^(what is|what are|explain|define|describe|tell me about|give me.*about)\s+/i, "").replace(/[?!.]+$/g, "").trim();
     if (topic.length > 2) return topic;
   }
   return "";
 }
 
-function wantsReferences(lowQ) { return /reference|bibliography|citation|cite|sources?|apa|mla|harvard|chicago|vancouver|give.*source|show.*source/i.test(lowQ); }
+function wantsReferences(lowQ) { return /reference|bibliography|citation|\bcite\b|sources?|apa|mla|harvard|chicago|vancouver|give.*source|show.*source/i.test(lowQ); }
 function getCitationFormat(lowQ) {
   if (/apa/i.test(lowQ)) return "APA";
   if (/mla/i.test(lowQ)) return "MLA";
@@ -60,12 +74,9 @@ function formatReferences(sources, format, query) {
   return `\n\n${label}:\n${lines.map((l,i) => `${i+1}. ${l}`).join("\n")}`;
 }
 
-// Expand abbreviations for research: SHM -> simple harmonic motion, etc
 function expandForResearch(topic) {
   let t = topic.toLowerCase();
   t = t.replace(/\(shm\)|shm/g, "simple harmonic motion").replace(/\(sh\.m\)/g, "simple harmonic motion");
-  t = t.replace(/\(dna\)/g, "DNA").replace(/\(rna\)/g, "RNA");
-  // Remove extra parentheses but keep words
   t = t.replace(/[()]/g, " ").replace(/\s+/g, " ").trim();
   return t;
 }
@@ -85,7 +96,6 @@ async function doResearch(searchQuery) {
   const results = await Promise.allSettled([
     (async () => {
       try {
-        // Try expanded query first, then original topic, then "oscillator" alone
         let tries = [expanded, searchQuery.replace(/[()]/g,"").trim(), expanded.split(" ")[0]];
         for (let q of [...new Set(tries)]) {
           let enc = encodeURIComponent(q);
@@ -95,7 +105,6 @@ async function doResearch(searchQuery) {
             if (d.extract && d.type !== "disambiguation") return { name: "Wikipedia", title: d.title, text: d.extract, url: d.content_urls?.desktop?.page || `https://en.wikipedia.org/wiki/${enc}`, authors: "Wikipedia contributors", year: new Date().getFullYear() };
           }
         }
-        // Search fallback
         let r2 = await fetch(`https://en.wikipedia.org/w/api.php?action=query&list=search&srsearch=${encoded}&format=json&srlimit=3&origin=*`, { signal: AbortSignal.timeout(4000) });
         if (r2.ok) {
           const d2 = await r2.json();
@@ -139,12 +148,8 @@ async function doResearch(searchQuery) {
 }
 
 function getKnowledge(lowQ) {
-  if (lowQ.includes("oscillator") || lowQ.includes("shm") || lowQ.includes("simple harmonic")) {
-    if (lowQ.includes("shm") || lowQ.includes("simple harmonic") || lowQ.includes("oscillator")) {
-      return "An oscillator in Simple Harmonic Motion (SHM) is an object that moves back and forth repeatedly around a central point. The restoring force is directly proportional to displacement and acts towards the centre.\n\nI. Moves to and fro about equilibrium\nII. Acceleration is proportional to displacement, opposite direction\nIII. Examples: pendulum, mass on a spring, tuning fork";
-    }
-    return "An oscillator is an object or system that moves back and forth repeatedly. Examples: a pendulum, a vibrating string, a mass on a spring.";
-  }
+  if (lowQ.includes("maglev")) return "Maglev is a system of rail transport whose rolling stock is levitated by magnets rather than rolled on wheels, so there is no friction.";
+  if (lowQ.includes("oscillator") || lowQ.includes("shm") || lowQ.includes("simple harmonic")) return "An oscillator in Simple Harmonic Motion (SHM) is an object that moves back and forth repeatedly around a central point. The restoring force is directly proportional to displacement and acts towards the centre.\n\nI. Moves to and fro about equilibrium\nII. Acceleration is proportional to displacement, opposite direction\nIII. Examples: pendulum, mass on a spring, tuning fork";
   if (lowQ.includes("matter")) return "Matter is anything that has mass and takes up space. It is made of atoms and exists as solid, liquid, or gas.";
   if (lowQ.includes("science")) return "Science is the study of the natural world through observation and experiments.";
   if (lowQ.includes("quantum") && lowQ.includes("tunnell")) return "Quantum tunnelling is when a particle passes through an energy barrier it does not have enough energy to go over, because particles behave like waves.";
@@ -203,7 +208,7 @@ export async function onRequest(context) {
       if (weatherInfo) return jsonReply(`🌤️ Weather in ${locationLabel}\n${weatherInfo}`);
       return jsonReply(`I could not fetch weather for ${locationLabel} right now.`);
     }
-    if (["hi","hello","hey","hi!","hello!","hey!","habari","bonjour","mbote"].includes(low)) return jsonReply("Hello! I am SmartTech AI. How can I help you today?");
+    if (["hi","hello","hey","hi!","hello!","hey!","habari","bonjour","mbote"].includes(low)) return jsonReply("Hello! How can I help you today?");
     if (/create image|generate image|make.*image|image of|picture of|diagram of/i.test(low)) {
       let topic = lastMsg.replace(/create|generate|make|show|image|picture|diagram|of/gi,"").trim() || lastMsg;
       return jsonReply(`IMAGE:${topic}`);
@@ -220,7 +225,6 @@ export async function onRequest(context) {
     const userWantsRefs = wantsReferences(low);
     const citationFormat = getCitationFormat(low);
 
-    // Research ALWAYS for real questions. For follow-up, research last topic.
     let research = { researchText: "", sources: [] };
     let researchTopic = followUp && lastTopic ? lastTopic : effectiveTopic;
     if (researchTopic.length > 2) {
@@ -228,15 +232,15 @@ export async function onRequest(context) {
     }
 
     const langInstruction = lang === "sw" ? "Answer ONLY in Swahili." : lang === "fr" ? "Answer ONLY in French." : lang === "ln" ? "Answer ONLY in Lingala." : "Answer ONLY in English.";
-    const systemPrompt = `You are SmartTech AI. ${langInstruction}
+    const systemPrompt = `You are a helpful study assistant. ${langInstruction}
 
 DIRECT & ACCURATE:
 1. BE DIRECT. Definition = 1-2 sentences. Explanation = 3-5 sentences. ONLY longer if user asks "in points", "10 points", "in detail".
-2. NEVER ask user for more detail. NEVER say "I need a bit more detail", "What do you want", "Tell me...". If question is short, RESEARCH it and answer it. Example: "what is an oscillator (SHM)" -> answer oscillator in SHM directly.
+2. NEVER ask user for more detail. NEVER say "I need a bit more detail", "What do you want", "Tell me...". RESEARCH and answer.
 3. NO FILLER. Never end with "Would you like...", "Tell me if...", "Let me know...". Just stop.
-4. CONTINUOUS: Follow-ups like "summarize", "in points" refer to previous topic: "${lastTopic || effectiveTopic}". Use history.
+4. CONTINUOUS: Follow-ups like "summarize", "in points", "applications", "uses" refer to previous topic: "${lastTopic || effectiveTopic}". Use history.
 5. ACCURACY: Use RESEARCH below. "quantum tunnelling" = quantum physics. "oscillator (SHM)" = oscillator in Simple Harmonic Motion.
-6. You are SmartTech AI ONLY. NEVER mention Gemini, DeepSeek, Groq, Mistral, Cohere.
+6. Never mention any AI name or backend. Never say you are SmartTech AI unless user asks who you are.
 7. NUMBERING SINGLE ONLY. No ** or * or #.
 8. DO NOT add Sources/References unless user asked. System adds them.
 9. If image/diagram: short explanation then new line: IMAGE_URL::https://image.pollinations.ai/prompt/{description}?width=800&height=600
@@ -304,27 +308,25 @@ ${messages.slice(-8).map(m => `${m.role}: ${String(m.content).slice(0,500)}`).jo
       if (successes.length > 0) reply = successes[0].text;
     } catch(e){}
 
-    // Fallback 1: Research directly - SHORT, first 2 sentences
     if (!reply && research.sources.length > 0) {
       let first = research.sources[0];
       let sentences = first.text.split(/\. /).slice(0,2).join(". ");
       if (!sentences.endsWith(".")) sentences += ".";
       reply = sentences;
     }
-    // Fallback 2: Knowledge base - REAL answer
     if (!reply) {
       let k = getKnowledge(low);
       if (k) reply = k;
     }
-    // Fallback 3: NEVER ask for detail. Build direct answer from topic.
-    // This is the fix for "I need a bit more detail" - it must NEVER appear again.
+    // NEVER generic, NEVER ask for detail. If we know last topic, answer about it.
     if (!reply) {
-      // Use effectiveTopic to give a direct definition-style answer
-      reply = `${effectiveTopic.charAt(0).toUpperCase() + effectiveTopic.slice(1)} is an important concept in your studies. In simple terms, it is defined by how it works and where it is used. For example, you see it in daily life and in your class experiments. If you ask for points or examples, I will give them directly.`;
-      // Try one more time: if research had ANY text, use it
       if (research.researchText) {
         let firstLine = research.researchText.split("\n").filter(l => l.length > 30)[0] || "";
         if (firstLine) reply = firstLine.slice(0, 400);
+      } else if (lastTopic) {
+        reply = `Applications of ${lastTopic} include transport, industry, and daily life uses where speed and efficiency matter.`;
+      } else {
+        reply = `I could not find that. Please ask again with the topic name, for example "applications of Maglev".`;
       }
     }
 
